@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Conductor - Servicio Público Digital</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #121212; color: #fff; margin: 0; padding: 16px; }
+    h2 { text-align: center; color: #00e676; margin: 4px 0 8px; }
+    .estado { text-align: center; font-size: 14px; color: #aaa; margin-bottom: 16px; }
+    .tarjeta { background: #1e1e1e; border: 1px solid #333; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .campo { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; color: #bbb; margin-bottom: 5px; font-weight: 600; }
+    input[type="text"], input[type="tel"], input[type="file"] {
+      width: 100%; padding: 11px; border-radius: 8px; border: 1px solid #444;
+      background: #262626; color: #fff; font-size: 15px;
+    }
+    input[type="file"] { padding: 8px; font-size: 14px; }
+    .preview-qr-box {
+      margin-top: 10px; text-align: center; background: #151515;
+      border: 1px dashed #555; border-radius: 8px; padding: 10px; display: none;
+    }
+    .preview-qr-box img { max-width: 180px; max-height: 180px; border-radius: 6px; background: #fff; padding: 4px; }
+    .perfil-bar {
+      background: #1a2620; border: 1px solid #00e676; border-radius: 12px;
+      padding: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .perfil-info { font-size: 13px; line-height: 1.4; }
+    .perfil-acciones { display: flex; flex-direction: column; gap: 6px; }
+    .btn-mini {
+      padding: 7px 10px; border-radius: 6px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+    }
+    .btn-qr-ver { background: #00e676; color: #000; }
+    .btn-editar { background: #333; color: #fff; }
+    .precio { font-size: 28px; font-weight: bold; color: #00e676; }
+    .dato { margin: 8px 0; font-size: 15px; color: #ddd; }
+    .btn { width: 100%; padding: 14px; font-weight: bold; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-verde { background: #00e676; color: #000; }
+    .btn-azul { background: #29b6f6; color: #000; }
+    .btn-rojo { background: #ff5252; color: #fff; }
+    .links-mapa { display: flex; gap: 10px; margin: 10px 0; }
+    .links-mapa a { flex: 1; text-align: center; background: #2c2c2c; color: #4fc3f7; padding: 9px; border-radius: 6px; text-decoration: none; font-size: 14px; }
+    .viaje-activo { border: 2px solid #00e676; background: #16261c; }
+    .caja-pin { background: #111; padding: 12px; border-radius: 8px; margin-top: 12px; text-align: center; border: 1px dashed #00e676; }
+    .input-pin { width: 150px !important; padding: 10px; font-size: 22px !important; text-align: center; letter-spacing: 6px; font-weight: bold; }
+    .error-pin { color: #ff5252; font-size: 14px; margin-top: 6px; font-weight: bold; }
+    .modal-qr {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+      z-index: 9999; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center;
+    }
+    .modal-qr img { max-width: 90%; max-height: 65vh; background: #fff; padding: 12px; border-radius: 12px; }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <h2>🚕 Modo Conductor</h2>
+  <div class="estado" id="estadoConexion">Conectando al servidor...</div>
+
+  <!-- VISTA 1: FORMULARIO DE ALTA DEL CHOFER -->
+  <div id="vistaRegistro" class="tarjeta">
+    <h3 style="margin-top:0; color:#00e676;">📋 Alta de Conductor</h3>
+    <p style="font-size:13px; color:#aaa; margin-bottom:14px;">Registra tus datos y tu QR estatal de Servicio Público Digital para comenzar a recibir viajes.</p>
+
+    <div class="campo">
+      <label for="regNombre">Nombre completo del chofer</label>
+      <input type="text" id="regNombre" placeholder="Ej. Carlos Mendoza" />
+    </div>
+
+    <div class="campo">
+      <label for="regTelefono">Teléfono WhatsApp (10 dígitos)</label>
+      <input type="tel" id="regTelefono" placeholder="Ej. 8711234567" />
+    </div>
+
+    <div class="campo">
+      <label for="regAuto">Vehículo (Marca, modelo y color)</label>
+      <input type="text" id="regAuto" placeholder="Ej. Nissan Versa Gris" />
+    </div>
+
+    <div class="campo">
+      <label for="regPlacas">Placas</label>
+      <input type="text" id="regPlacas" placeholder="Ej. GDA-482-B" style="text-transform: uppercase;" />
+    </div>
+
+    <div class="campo">
+      <label for="regQrInput">🪪 Código QR Gobierno Estatal (Servicio Público Digital)</label>
+      <input type="file" id="regQrInput" accept="image/*" />
+      <div id="previewQrBox" class="preview-qr-box">
+        <div style="font-size:12px; color:#00e676; margin-bottom:6px;">Vista previa del QR cargado:</div>
+        <img id="previewQrImg" src="" alt="QR Estatal" />
+      </div>
+    </div>
+
+    <button class="btn btn-verde" onclick="guardarPerfil()">🟢 GUARDAR Y CONECTARME</button>
+  </div>
+
+  <!-- VISTA 2: PANEL OPERATIVO DE VIAJES -->
+  <div id="vistaPanel" class="oculto">
+    <div class="perfil-bar">
+      <div class="perfil-info" id="resumenPerfil"></div>
+      <div class="perfil-acciones">
+        <button id="btnVerQrBarra" class="btn-mini btn-qr-ver" onclick="abrirModalQr()">🪪 Ver QR Estatal</button>
+        <button class="btn-mini btn-editar" onclick="editarPerfil()">✏️ Editar</button>
+      </div>
+    </div>
+
+    <div id="contenedorViajeActivo"></div>
+    <div id="listaOfertas">
+      <p style="text-align:center; color:#777;" id="mensajeVacio">Esperando solicitudes de pasajeros...</p>
+    </div>
+  </div>
+
+  <!-- MODAL PANTALLA COMPLETA PARA MOSTRAR QR ESTATAL -->
+  <div id="modalQr" class="modal-qr" onclick="cerrarModalQr()">
+    <h3 style="color:#00e676; margin-bottom:6px;">🪪 Tarjetón Digital Estatal</h3>
+    <p id="modalQrChofer" style="color:#ccc; font-size:14px; margin-top:0;"></p>
+    <img id="modalQrImg" src="" alt="Código QR Oficial" />
+    <p style="color:#aaa; font-size:13px; margin-top:14px;">Toca en cualquier parte para cerrar</p>
+  </div>
+
+  <script>
+    const socket = io();
+    let perfilChofer = null;
+    let qrTemporalBase64 = '';
+    let viajeActivo = null;
+    let intervaloGPS = null;
+
+    socket.on('connect', () => {
+      document.getElementById('estadoConexion').innerText = '🟢 En línea - Conectado al servidor';
+    });
+
+    socket.on('disconnect', () => {
+      document.getElementById('estadoConexion').innerText = '🔴 Desconectado del servidor';
+    });
+
+    // Comprimir y previsualizar imagen del QR estatal al seleccionarla
+    document.getElementById('regQrInput').addEventListener('change', function (e) {
+      const archivo = e.target.files[0];
+      if (!archivo) return;
+
+      const lector = new FileReader();
+      lector.onload = function (evento) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxLado = 500;
+          let ancho = img.width;
+          let alto = img.height;
+
+          if (ancho > alto && ancho > maxLado) {
+            alto = Math.round((alto * maxLado) / ancho);
+            ancho = maxLado;
+          } else if (alto > maxLado) {
+            ancho = Math.round((ancho * maxLado) / alto);
+            alto = maxLado;
+          }
+
+          canvas.width = ancho;
+          canvas.height = alto;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, ancho, alto);
+
+          qrTemporalBase64 = canvas.toDataURL('image/jpeg', 0.85);
+          document.getElementById('previewQrImg').src = qrTemporalBase64;
+          document.getElementById('previewQrBox').style.display = 'block';
+        };
+        img.src = evento.target.result;
+      };
+      lector.readAsDataURL(archivo);
+    });
+
+    // Cargar perfil guardado si ya existe
+    window.addEventListener('DOMContentLoaded', () => {
+      const guardado = localStorage.getItem('perfil_chofer_v1');
+      if (guardado) {
+        perfilChofer = JSON.parse(guardado);
+        mostrarPanel();
+      }
+    });
+
+    function guardarPerfil() {
+      const nombre = document.getElementById('regNombre').value.trim();
+      const telefono = document.getElementById('regTelefono').value.trim();
+      const auto = document.getElementById('regAuto').value.trim();
+      const placas = document.getElementById('regPlacas').value.trim().toUpperCase();
+
+      if (!nombre || !telefono || !auto || !placas) {
+        alert('Por favor completa nombre, teléfono, vehículo y placas.');
+        return;
+      }
+
+      const qrFinal = qrTemporalBase64 || (perfilChofer && perfilChofer.qrEstatal) || '';
+      if (!qrFinal) {
+        alert('Por favor carga la imagen de tu Código QR de Servicio Público Digital.');
+        return;
+      }
+
+      perfilChofer = {
+        idChofer: (perfilChofer && perfilChofer.idChofer) || ('CH-' + telefono),
+        choferNombre: nombre,
+        telefono: telefono,
+        auto: auto,
+        placas: placas,
+        qrEstatal: qrFinal
+      };
+
+      localStorage.setItem('perfil_chofer_v1', JSON.stringify(perfilChofer));
+      mostrarPanel();
+    }
+
+    function mostrarPanel() {
+      document.getElementById('vistaRegistro').classList.add('oculto');
+      document.getElementById('vistaPanel').classList.remove('oculto');
+
+      document.getElementById('resumenPerfil').innerHTML =
+        '<b>' + perfilChofer.choferNombre + '</b><br>' +
+        perfilChofer.auto + ' • <b>' + perfilChofer.placas + '</b>';
+    }
+
+    function editarPerfil() {
+      if (viajeActivo) {
+        alert('Termina tu viaje activo antes de editar tu perfil.');
+        return;
+      }
+      document.getElementById('regNombre').value = perfilChofer.choferNombre;
+      document.getElementById('regTelefono').value = perfilChofer.telefono;
+      document.getElementById('regAuto').value = perfilChofer.auto;
+      document.getElementById('regPlacas').value = perfilChofer.placas;
+
+      if (perfilChofer.qrEstatal) {
+        qrTemporalBase64 = perfilChofer.qrEstatal;
+        document.getElementById('previewQrImg').src = perfilChofer.qrEstatal;
+        document.getElementById('previewQrBox').style.display = 'block';
+      }
+
+      document.getElementById('vistaPanel').classList.add('oculto');
+      document.getElementById('vistaRegistro').classList.remove('oculto');
+    }
+
+    function abrirModalQr() {
+      if (!perfilChofer || !perfilChofer.qrEstatal) return;
+      document.getElementById('modalQrChofer').innerText =
+        perfilChofer.choferNombre + ' • Placas: ' + perfilChofer.placas;
+      document.getElementById('modalQrImg').src = perfilChofer.qrEstatal;
+      document.getElementById('modalQr').style.display = 'flex';
+    }
+
+    function cerrarModalQr() {
+      document.getElementById('modalQr').style.display = 'none';
+    }
+
+    // Escuchar nuevas ofertas de viaje
+    socket.on('nueva_oferta_viaje', (viaje) => {
+      if (!perfilChofer || viajeActivo) return;
+
+      const vacio = document.getElementById('mensajeVacio');
+      if (vacio) vacio.remove();
+
+      const div = document.createElement('div');
+      div.className = 'tarjeta';
+      div.id = 'oferta-' + viaje.idViaje;
+      div.innerHTML = `
+        <div class="precio">$${viaje.oferta} MXN <span style="font-size:14px; color:#aaa;">(Efectivo)</span></div>
+        <div class="dato">📍 <b>Origen:</b> ${viaje.origen.lat.toFixed(4)}, ${viaje.origen.lng.toFixed(4)}</div>
+        <div class="dato">🏁 <b>Destino:</b> ${viaje.destino.lat.toFixed(4)}, ${viaje.destino.lng.toFixed(4)}</div>
+        <div class="links-mapa">
+          <a href="https://maps.google.com/?q=${viaje.origen.lat},${viaje.origen.lng}" target="_blank">Ver Origen</a>
+          <a href="https://maps.google.com/?q=${viaje.destino.lat},${viaje.destino.lng}" target="_blank">Ver Destino</a>
+        </div>
+        <button class="btn btn-verde" onclick='aceptarViaje(${JSON.stringify(viaje)})'>✅ ACEPTAR VIAJE</button>
+      `;
+      document.getElementById('listaOfertas').prepend(div);
+    });
+
+    socket.on('viaje_tomado', (data) => {
+      const el = document.getElementById('oferta-' + data.idViaje);
+      if (el) el.remove();
+    });
+
+    function aceptarViaje(viaje) {
+      viajeActivo = viaje;
+
+      socket.emit('aceptar_viaje', {
+        idViaje: viaje.idViaje,
+        pasajeroTelefono: viaje.pasajeroTelefono,
+        choferNombre: perfilChofer.choferNombre,
+        auto: perfilChofer.auto,
+        placas: perfilChofer.placas
+      });
+
+      document.getElementById('listaOfertas').innerHTML = '';
+      renderizarViajeActivo(false);
+      iniciarEnvioGPS();
+    }
+
+    function renderizarViajeActivo(pinValidado) {
+      const bloquePin = pinValidado
+        ? `<div style="background:#004d40; padding:10px; border-radius:8px; text-align:center; margin-top:10px; font-weight:bold;">✅ PIN Verificado - En ruta al destino</div>
+           <button class="btn btn-rojo" onclick="finalizarViaje()">🏁 FINALIZAR VIAJE</button>`
+        : `<div class="caja-pin">
+             <div style="font-size:14px; margin-bottom:8px; color:#aaa;">Pide el PIN de 4 dígitos al pasajero:</div>
+             <input type="text" id="inputPin" class="input-pin" maxlength="4" placeholder="0000" />
+             <div id="mensajeErrorPin" class="error-pin"></div>
+             <button class="btn btn-azul" onclick="verificarPin()">🔐 VALIDAR PIN E INICIAR</button>
+           </div>`;
+
+      document.getElementById('contenedorViajeActivo').innerHTML = `
+        <div class="tarjeta viaje-activo">
+          <div style="color:#00e676; font-weight:bold; margin-bottom:8px;">🚀 VIAJE ACTIVO (${viajeActivo.idViaje})</div>
+          <div class="precio">$${viajeActivo.oferta} MXN</div>
+          <div class="dato">📱 <b>Pasajero:</b> ${viajeActivo.pasajeroTelefono}</div>
+          <div class="links-mapa">
+            <a href="https://maps.google.com/?q=${viajeActivo.origen.lat},${viajeActivo.origen.lng}" target="_blank">🧭 Ir por pasajero</a>
+            <a href="https://maps.google.com/?q=${viajeActivo.destino.lat},${viajeActivo.destino.lng}" target="_blank">🏁 Ir al destino</a>
+          </div>
+          ${bloquePin}
+        </div>
+      `;
+    }
+
+    function verificarPin() {
+      const pinIngresado = document.getElementById('inputPin').value;
+      socket.emit('validar_pin', {
+        idViaje: viajeActivo.idViaje,
+        pinIngresado: pinIngresado
+      });
+    }
+
+    socket.on('resultado_pin', (res) => {
+      if (res.exito) {
+        renderizarViajeActivo(true);
+      } else {
+        document.getElementById('mensajeErrorPin').innerText = res.mensaje;
+      }
+    });
+
+    function iniciarEnvioGPS() {
+      let latActual = viajeActivo.origen.lat - 0.005;
+      let lngActual = viajeActivo.origen.lng - 0.005;
+
+      intervaloGPS = setInterval(() => {
+        if (!viajeActivo) return;
+        latActual += 0.0005;
+        lngActual += 0.0005;
+
+        socket.emit('actualizar_gps_chofer', {
+          idChofer: perfilChofer.idChofer,
+          idViajeActivo: viajeActivo.idViaje,
+          lat: latActual,
+          lng: lngActual
+        });
+      }, 3000);
+    }
+
+    function finalizarViaje() {
+      socket.emit('finalizar_viaje', { idViaje: viajeActivo.idViaje });
+      clearInterval(intervaloGPS);
+      viajeActivo = null;
+      document.getElementById('contenedorViajeActivo').innerHTML = '';
+      document.getElementById('listaOfertas').innerHTML = '<p style="text-align:center; color:#777;" id="mensajeVacio">Esperando solicitudes de pasajeros...</p>';
+    }
+  </script>
+</body>
+</html>
