@@ -22,11 +22,65 @@ const choferesConectados = {};
 const viajesActivos = {};
 
 // ==========================================
-// 0. CALCULO DE TARIFA POR DISTANCIA (KM)
+// 0. PAGINA DE INICIO (RAIZ) Y CALCULO TARIFA
 // ==========================================
 
+app.get('/', function (req, res) {
+  const telefonoBot = process.env.NUMERO_WHATSAPP_PUBLICO || '';
+  const linkWhatsapp = telefonoBot
+    ? 'https://wa.me/' + telefonoBot + '?text=Hola'
+    : '#';
+
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>GusDrive - Transporte Digital</title>
+      <style>
+        * { box-sizing: border-box; }
+        body {
+          margin: 0; font-family: system-ui, -apple-system, sans-serif;
+          background: #121212; color: #fff; display: flex; align-items: center;
+          justify-content: center; min-height: 100vh; padding: 20px;
+        }
+        .card {
+          background: #1e1e1e; border: 1px solid #333; border-radius: 16px;
+          padding: 28px 24px; max-width: 400px; width: 100%; text-align: center;
+        }
+        h1 { color: #00e676; margin: 0 0 8px; font-size: 28px; }
+        p { color: #bbb; font-size: 15px; line-height: 1.5; margin-bottom: 24px; }
+        .badge {
+          display: inline-block; background: #16261c; color: #00e676;
+          border: 1px solid #00e676; padding: 4px 12px; border-radius: 20px;
+          font-size: 12px; font-weight: bold; margin-bottom: 18px;
+        }
+        .btn {
+          display: block; width: 100%; padding: 15px; border-radius: 10px;
+          text-decoration: none; font-weight: bold; font-size: 16px; margin-bottom: 12px;
+        }
+        .btn-chofer { background: #00e676; color: #000; }
+        .btn-wa { background: #25d366; color: #000; }
+        .footer { font-size: 12px; color: #666; margin-top: 16px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="badge">🟢 Servidor en línea • La Laguna</div>
+        <h1>🚕 GusDrive</h1>
+        <p>Plataforma de transporte digital. Pide tu viaje directo por WhatsApp o conéctate como conductor certificado.</p>
+        <a href="/chofer.html" class="btn btn-chofer">🚕 Entrar al Panel de Conductor</a>
+        ${telefonoBot ? `<a href="${linkWhatsapp}" target="_blank" class="btn btn-wa">💬 Pedir viaje por WhatsApp</a>` : ''}
+        <div class="footer">Servicio Público Digital • Webhook activo</div>
+      </div>
+    </body>
+    </html>
+  `);
+});
+
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
-  const R = 6371; // Radio de la Tierra en km
+  const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
   const a =
@@ -35,7 +89,7 @@ function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   const distanciaLineaRecta = R * c;
-  return distanciaLineaRecta * 1.35; // Factor urbano estimado
+  return distanciaLineaRecta * 1.35;
 }
 
 function calcularTarifaSugerida(origen, destino) {
@@ -47,7 +101,6 @@ function calcularTarifaSugerida(origen, destino) {
   let total = tarifaBase + (km * costoPorKm);
   if (total < tarifaMinima) total = tarifaMinima;
 
-  // Redondear al multiplo de 5 mas cercano
   const tarifaRedondeada = Math.round(total / 5) * 5;
   return {
     km: km.toFixed(1),
