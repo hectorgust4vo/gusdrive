@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Administración</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #121212; color: #fff; margin: 0; padding: 16px; }
+    h1 { color: #00e676; font-size: 24px; margin-bottom: 4px; }
+    .sub { color: #aaa; font-size: 14px; margin-bottom: 20px; }
+    .login-box { max-width: 380px; margin: 40px auto; background: #1e1e1e; padding: 24px; border-radius: 12px; border: 1px solid #333; text-align: center; }
+    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #252525; color: #fff; font-size: 15px; margin-bottom: 12px; }
+    .btn { width: 100%; padding: 12px; background: #00e676; color: #000; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; }
+    .btn-sec { background: #2c2c2c; color: #fff; width: auto; padding: 8px 14px; font-size: 13px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 12px; background: #1e1e1e; border: 1px solid #333; color: #aaa; border-radius: 8px; cursor: pointer; font-weight: bold; text-align: center; }
+    .tab.activa { background: #16261c; border-color: #00e676; color: #00e676; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .card { background: #1e1e1e; border: 1px solid #333; border-radius: 12px; padding: 16px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .b-verde { background: #1b5e20; color: #a5d6a7; }
+    .b-azul { background: #01579b; color: #81d4fa; }
+    .b-gris { background: #333; color: #ccc; }
+    .qr-thumb { width: 90px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid #00e676; margin-top: 10px; cursor: pointer; background: #fff; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 20px; }
+    .modal img { max-width: 90%; max-height: 75vh; border-radius: 12px; border: 3px solid #00e676; background: #fff; padding: 8px; }
+  </style>
+</head>
+<body>
+
+  <div id="vistaLogin" class="login-box">
+    <h2 style="color:#00e676; margin-top:0;">🔐 GusDrive Admin</h2>
+    <p style="font-size:13px; color:#aaa;">Ingresa tu contraseña de administrador (por defecto es tu VERIFY_TOKEN).</p>
+    <input type="password" id="inputClave" placeholder="Contraseña..." />
+    <button class="btn" onclick="cargarDatos()">Entrar al Panel</button>
+    <div id="errorLogin" style="color:#ff5252; font-size:13px; margin-top:10px;"></div>
+  </div>
+
+  <div id="vistaPanel" style="display:none; max-width:1000px; margin:0 auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h1>📊 Panel de Control GusDrive</h1>
+        <div class="sub" id="resumenContadores">Cargando información...</div>
+      </div>
+      <button class="btn btn-sec" onclick="cargarDatos()">🔄 Actualizar</button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab activa" id="tabChoferes" onclick="cambiarTab('choferes')">🚕 Padrón de Choferes</div>
+      <div class="tab" id="tabViajes" onclick="cambiarTab('viajes')">🗺️ Historial de Viajes</div>
+    </div>
+
+    <div id="contenedorChoferes" class="grid-cards"></div>
+    <div id="contenedorViajes" class="grid-cards" style="display:none;"></div>
+  </div>
+
+  <div id="modalQr" class="modal" onclick="this.style.display='none'">
+    <img id="imgQrModal" src="" alt="QR Chofer" />
+    <p style="color:#aaa; margin-top:12px;">Toca en cualquier parte para cerrar</p>
+  </div>
+
+  <script>
+    let claveGuardada = '';
+
+    async function cargarDatos() {
+      const input = document.getElementById('inputClave').value.trim();
+      if (input) claveGuardada = input;
+
+      try {
+        const res = await fetch('/api/admin/resumen?clave=' + encodeURIComponent(claveGuardada));
+        const data = await res.json();
+
+        if (!res.ok) {
+          document.getElementById('errorLogin').innerText = data.error || 'Acceso denegado';
+          return;
+        }
+
+        document.getElementById('vistaLogin').style.display = 'none';
+        document.getElementById('vistaPanel').style.display = 'block';
+
+        const totalIngresos = data.viajes
+          .filter(v => v.estado === 'FINALIZADO')
+          .reduce((acc, v) => acc + (v.oferta || 0), 0);
+
+        document.getElementById('resumenContadores').innerText =
+          data.choferes.length + ' choferes registrados • ' +
+          data.viajes.length + ' viajes totales • $' + totalIngresos + ' MXN completados';
+
+        renderizarChoferes(data.choferes);
+        renderizarViajes(data.viajes);
+      } catch (e) {
+        document.getElementById('errorLogin').innerText = 'Error conectando al servidor';
+      }
+    }
+
+    function renderizarChoferes(lista) {
+      const cont = document.getElementById('contenedorChoferes');
+      if (!lista.length) {
+        cont.innerHTML = '<p style="color:#777;">Aún no hay choferes registrados en la base de datos.</p>';
+        return;
+      }
+
+      cont.innerHTML = lista.map(c => {
+        const qrHtml = c.qrImagen
+          ? `<div><img src="${c.qrImagen}" class="qr-thumb" onclick="verQr('${c.qrImagen}')" title="Clic para ampliar QR" /></div>`
+          : `<div style="font-size:12px; color:#777; margin-top:8px;">Sin foto de QR</div>`;
+
+        return `
+          <div class="card">
+            <div style="font-weight:bold; font-size:17px; color:#00e676;">${c.choferNombre || 'Sin nombre'}</div>
+            <div style="font-size:14px; color:#ddd; margin-top:4px;">🚘 ${c.auto || '-'} • <b>${c.placas || '-'}</b></div>
+            <div style="font-size:13px; color:#aaa; margin-top:4px;">📱 Tel: ${c.telefono || '-'}</div>
+            ${qrHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderizarViajes(lista) {
+      const cont = document.getElementById('contenedorViajes');
+      if (!lista.length) {
+        cont.innerHTML = '<p style="color:#777;">Aún no hay viajes registrados.</p>';
+        return;
+      }
+
+      cont.innerHTML = lista.map(v => {
+        const claseBadge = v.estado === 'FINALIZADO' ? 'b-verde' : (v.estado === 'EN_CURSO' ? 'b-azul' : 'b-gris');
+        const fecha = v.fechaSolicitud ? new Date(v.fechaSolicitud).toLocaleString('es-MX') : '';
+
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; color:#888;">${v.idViaje}</span>
+              <span class="badge ${claseBadge}">${v.estado}</span>
+            </div>
+            <div style="font-size:22px; font-weight:bold; color:#00e676; margin:8px 0;">$${v.oferta} MXN <span style="font-size:13px; color:#aaa;">(${v.distanciaKm || '?'} km)</span></div>
+            <div style="font-size:13px; color:#ddd;">👤 Pasajero: ${v.pasajeroTelefono}</div>
+            <div style="font-size:13px; color:#ddd;">🚕 Chofer: ${v.choferNombre || 'Pendiente'} (${v.placas || '-'})</div>
+            <div style="font-size:12px; color:#777; margin-top:6px;">🕒 ${fecha}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cambiarTab(cual) {
+      document.getElementById('tabChoferes').classList.toggle('activa', cual === 'choferes');
+      document.getElementById('tabViajes').classList.toggle('activa', cual === 'viajes');
+      document.getElementById('contenedorChoferes').style.display = cual === 'choferes' ? 'grid' : 'none';
+      document.getElementById('contenedorViajes').style.display = cual === 'viajes' ? 'grid' : 'none';
+    }
+
+    function verQr(src) {
+      document.getElementById('imgQrModal').src = src;
+      document.getElementById('modalQr').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
