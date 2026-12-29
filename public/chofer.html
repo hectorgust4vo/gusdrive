@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Panel Conductor</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="stylesheet" href="/leaflet/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #fff; margin: 0; padding: 14px; }
+
+    .header-brand { text-align: center; margin: 4px 0 12px; }
+    .logo-wrap { width: 72px; height: 72px; border-radius: 18px; margin: 0 auto 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35); background: transparent; }
+    .logo-img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.08); }
+    h1 { color: #38bdf8; margin: 0 0 2px; font-size: 24px; }
+    .estado { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+
+    .tarjeta { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+    .precio { font-size: 26px; font-weight: bold; color: #38bdf8; }
+    .precio-taximetro { font-size: 22px; font-weight: bold; color: #fbbf24; }
+    .dato { margin: 6px 0; font-size: 14px; color: #cbd5e1; }
+
+    .btn { width: 100%; padding: 13px; font-weight: bold; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; margin-top: 10px; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-azul { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+    .btn-celeste { background: #0284c7; color: #fff; border: 1px solid #38bdf8; }
+    .btn-verde { background: #16a34a; color: #fff; }
+    .btn-rojo { background: #dc2626; color: #fff; }
+    .btn-naranja { background: #d97706; color: #fff; }
+
+    .btn-chico { background: #0f172a; color: #38bdf8; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: bold; }
+    .btn-qr { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: bold; }
+    .btn-salir { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: bold; }
+
+    .tabs-auth { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-auth { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-weight: bold; font-size: 14px; cursor: pointer; text-align: center; }
+    .tab-auth.activa { background: rgba(56, 189, 248, 0.15); border-color: #38bdf8; color: #38bdf8; }
+
+    .viaje-activo { border: 2px solid #38bdf8; background: #172554; }
+    .caja-pin { background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 12px; text-align: center; border: 1px dashed #38bdf8; }
+    .input-pin { width: 140px; padding: 10px; font-size: 22px; text-align: center; letter-spacing: 6px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; font-weight: bold; }
+    .error-pin { color: #f87171; font-size: 13px; margin-top: 6px; font-weight: bold; }
+
+    .campo { margin-bottom: 12px; }
+    .campo label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 4px; }
+    .campo input[type="text"], .campo input[type="tel"], .campo input[type="password"], .campo input[type="number"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
+    .campo input:focus { outline: none; border-color: #38bdf8; }
+
+    .caja-upload { border: 2px dashed #475569; border-radius: 12px; padding: 14px; text-align: center; background: #0f172a; cursor: pointer; }
+    .caja-upload:hover { border-color: #38bdf8; }
+    .preview-qr { max-width: 150px; max-height: 150px; border-radius: 10px; margin-top: 10px; border: 1px solid #475569; display: none; margin-left: auto; margin-right: auto; }
+    .preview-selfie { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; margin-top: 10px; border: 3px solid #38bdf8; display: none; margin-left: auto; margin-right: auto; }
+
+    .barra-perfil { display: flex; justify-content: space-between; align-items: center; background: #1e293b; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; gap: 8px; }
+    .perfil-izq { display: flex; align-items: center; gap: 10px; }
+    .avatar-chofer { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #38bdf8; flex-shrink: 0; background: #0f172a; }
+    .perfil-info { font-size: 13px; color: #cbd5e1; line-height: 1.35; }
+    .perfil-info b { color: #fff; font-size: 15px; }
+    .perfil-botones { display: flex; flex-direction: column; gap: 6px; min-width: 105px; }
+
+    .alerta-pendiente { background: #1e293b; border: 2px solid #f59e0b; border-radius: 14px; padding: 20px; text-align: center; margin-bottom: 16px; }
+    .alerta-pendiente h3 { color: #fbbf24; margin: 0 0 8px; }
+    .alerta-pendiente p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+
+    .alerta-pausada { background: #1e293b; border: 2px solid #ef4444; border-radius: 14px; padding: 20px; text-align: center; margin-bottom: 16px; }
+    .alerta-pausada h3 { color: #f87171; margin: 0 0 8px; }
+    .alerta-pausada p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+
+    #contenedorMapa { position: relative; width: 100%; height: 270px; border-radius: 14px; overflow: hidden; border: 2px solid #334155; margin-bottom: 14px; }
+    #mapaChofer { width: 100%; height: 100%; z-index: 1; }
+    .btn-centrar { position: absolute; bottom: 12px; right: 12px; z-index: 1000; background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+    .leyenda-ruta { position: absolute; top: 10px; left: 10px; z-index: 1000; background: rgba(15, 23, 42, 0.9); color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; display: none; }
+    .icono-emoji { font-size: 28px; text-align: center; line-height: 30px; }
+
+    .fila-botones-oferta { display: flex; gap: 8px; margin-top: 10px; }
+    .fila-botones-oferta button { margin-top: 0; padding: 12px 8px; font-size: 14px; }
+    .panel-contraoferta { display: none; background: #0f172a; border: 1px solid #f59e0b; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .chips-contra { display: flex; gap: 6px; margin: 8px 0; }
+    .chip-monto { flex: 1; background: #1e293b; color: #fbbf24; border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 4px; font-weight: bold; font-size: 13px; cursor: pointer; }
+
+    .caja-chat { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-top: 12px; }
+    .lista-mensajes-chat { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding-right: 4px; }
+    .burbuja-msg { max-width: 85%; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.35; word-wrap: break-word; }
+    .msg-chofer { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 2px; }
+    .msg-pasajero { align-self: flex-start; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-bottom-left-radius: 2px; }
+    .hora-msg { font-size: 10px; opacity: 0.75; margin-top: 2px; text-align: right; }
+    .rapidos-chat { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; }
+    .chip-rapido { white-space: nowrap; background: #1e293b; color: #38bdf8; border: 1px solid #334155; border-radius: 14px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .form-chat { display: flex; gap: 6px; }
+    .form-chat input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; font-size: 14px; }
+    .form-chat button { padding: 0 14px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; }
+
+    .modal-qr { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.94); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 20px; text-align: center; }
+    .modal-qr img { max-width: 90%; max-height: 65vh; border-radius: 12px; border: 3px solid #38bdf8; background: #fff; padding: 8px; }
+    .modal-qr p { color: #cbd5e1; font-size: 14px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+
+  <div class="header-brand">
+    <div class="logo-wrap">
+      <img src="/logo.png" alt="Logo GusDrive" class="logo-img">
+    </div>
+    <h1>GusDrive</h1>
+    <div class="estado" id="estadoConexion">Inicia sesión o regístrate para conectarte</div>
+  </div>
+
+  <!-- VISTA 1: ACCESO (LOGIN O REGISTRO) -->
+  <div id="vistaAcceso" class="tarjeta">
+    <div class="tabs-auth">
+      <div class="tab-auth activa" id="tabLogin" onclick="cambiarTabAuth('login')">🔑 Ya tengo cuenta</div>
+      <div class="tab-auth" id="tabRegistro" onclick="cambiarTabAuth('registro')">📋 Registrarme</div>
+    </div>
+
+    <!-- FORMULARIO LOGIN -->
+    <div id="formLogin">
+      <p style="font-size:13px; color:#94a3b8; margin-top:0; margin-bottom:14px;">Ingresa tu teléfono registrado y tu NIP de 4 dígitos para entrar a tu panel.</p>
+      <div class="campo">
+        <label>Teléfono WhatsApp (10 dígitos)</label>
+        <input type="tel" id="loginTelefono" placeholder="Ej. 8711234567" maxlength="10" />
+      </div>
+      <div class="campo">
+        <label>NIP de seguridad (4 dígitos)</label>
+        <input type="password" id="loginNip" placeholder="••••" maxlength="4" inputmode="numeric" />
+      </div>
+      <div id="errorLogin" style="color:#f87171; font-size:13px; font-weight:bold; margin-bottom:6px;"></div>
+      <button type="button" class="btn btn-azul" id="btnIniciarSesion" onclick="iniciarSesionChofer()">🚀 ENTRAR AL PANEL</button>
+    </div>
+
+    <!-- FORMULARIO REGISTRO -->
+    <div id="formRegistro" style="display:none;">
+      <p style="font-size:13px; color:#94a3b8; margin-top:0; margin-bottom:14px;">Completa tus datos oficiales, tómate una selfie con tu cámara frontal y sube tu QR estatal.</p>
+
+      <div class="campo">
+        <label>Nombre completo del conductor *</label>
+        <input type="text" id="regNombre" placeholder="Ej. Carlos Mendoza" />
+      </div>
+      <div class="campo">
+        <label>Teléfono WhatsApp (10 dígitos) *</label>
+        <input type="tel" id="regTelefono" placeholder="Ej. 8711234567" maxlength="10" />
+      </div>
+      <div class="campo">
+        <label>Crea un NIP de 4 dígitos (para futuros accesos) *</label>
+        <input type="password" id="regNip" placeholder="Ej. 1234" maxlength="4" inputmode="numeric" />
+      </div>
+      <div class="campo">
+        <label>Vehículo y color *</label>
+        <input type="text" id="regAuto" placeholder="Ej. Nissan Versa Blanco" />
+      </div>
+      <div class="campo">
+        <label>Placas *</label>
+        <input type="text" id="regPlacas" placeholder="Ej. GDA-482-B" style="text-transform:uppercase;" />
+      </div>
+
+      <div class="campo">
+        <label>Foto de perfil del conductor (Solo cámara frontal) *</label>
+        <div class="caja-upload" onclick="document.getElementById('inputSelfieFile').click()">
+          <div style="font-size:26px;">🤳</div>
+          <div style="font-size:14px; color:#38bdf8; font-weight:bold; margin-top:4px;">Toca aquí para tomar tu foto con la cámara</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Rostro descubierto y buena iluminación</div>
+          <img id="previewSelfie" class="preview-selfie" alt="Vista previa selfie" />
+        </div>
+        <input type="file" id="inputSelfieFile" accept="image/*" capture="user" style="display:none;" onchange="procesarSelfieChofer(event)" />
+      </div>
+
+      <div class="campo">
+        <label>Código QR de Servicio Público Digital (Gobierno Estatal) *</label>
+        <div class="caja-upload" onclick="document.getElementById('inputQrFile').click()">
+          <div style="font-size:24px;">📷</div>
+          <div style="font-size:14px; color:#38bdf8; font-weight:bold; margin-top:4px;">Toca aquí para subir o tomar foto de tu QR</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Formato imagen (JPG, PNG)</div>
+          <img id="previewQr" class="preview-qr" alt="Vista previa QR" />
+        </div>
+        <input type="file" id="inputQrFile" accept="image/*" style="display:none;" onchange="procesarImagenQR(event)" />
+      </div>
+
+      <button type="button" class="btn btn-azul" id="btnGuardarPerfil" onclick="guardarPerfil()">🔵 GUARDAR Y SOLICITAR ACCESO</button>
+    </div>
+  </div>
+
+  <!-- VISTA 2: PANEL DE TRABAJO -->
+  <div id="vistaPanel" style="display:none;">
+    <div class="barra-perfil">
+      <div class="perfil-izq">
+        <img id="avatarPerfilChofer" class="avatar-chofer" src="/logo.png" alt="Foto conductor" />
+        <div class="perfil-info" id="resumenChofer"></div>
+      </div>
+      <div class="perfil-botones">
+        <button type="button" class="btn-qr" id="btnVerQr" onclick="abrirModalQR()">🪪 QR Estatal</button>
+        <button type="button" class="btn-chico" onclick="probarSonidoAlerta()">🔔 Sonido</button>
+        <button type="button" class="btn-salir" onclick="cerrarSesionChofer()">🚪 Salir</button>
+      </div>
+    </div>
+
+    <!-- BLOQUE DE ESPERA SI NO ESTÁ APROBADO -->
+    <div id="bloquePendiente" class="alerta-pendiente" style="display:none;">
+      <h3>⏳ Solicitud en Revisión</h3>
+      <p>Tu registro, fotografía de perfil y código QR fueron enviados al administrador. En cuanto aprueben tu cuenta podrás recibir viajes aquí.</p>
+      <button type="button" class="btn btn-azul" onclick="verificarEstadoAprobacion()">🔄 Verificar si ya fui aprobado</button>
+    </div>
+
+    <!-- BLOQUE DE SUSPENSIÓN POR SUSCRIPCIÓN SEMANAL -->
+    <div id="bloquePausado" class="alerta-pausada" style="display:none;">
+      <h3>⏸️ Suscripción Semanal Pausada</h3>
+      <p>Tu cuenta se encuentra pausada temporalmente. Envía tu comprobante de cuota semanal al administrador para reactivar la recepción de viajes.</p>
+      <button type="button" class="btn btn-azul" onclick="verificarEstadoAprobacion()">🔄 Verificar reactivación</button>
+    </div>
+
+    <!-- BLOQUE ACTIVO SI YA ESTÁ APROBADO Y ACTIVO -->
+    <div id="bloqueOperativo" style="display:none;">
+      <div id="contenedorMapa">
+        <div id="mapaChofer"></div>
+        <div class="leyenda-ruta" id="leyendaRuta"></div>
+        <button type="button" class="btn-centrar" onclick="centrarEnMiAuto()">🎯 Mi ubicación</button>
+      </div>
+
+      <div id="contenedorViajeActivo"></div>
+      <div id="listaOfertas">
+        <p style="text-align:center; color:#94a3b8;" id="mensajeVacio">Esperando solicitudes de pasajeros...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PARA MOSTRAR QR EN PANTALLA COMPLETA -->
+  <div id="modalQr" class="modal-qr" onclick="cerrarModalQR()">
+    <h3 style="color:#38bdf8; margin-bottom:10px;">🪪 Tarjetón Digital Estatal</h3>
+    <img id="imagenQrGrande" src="" alt="QR Estatal" />
+    <p id="datosQrModal"></p>
+    <button type="button" class="btn btn-rojo" style="max-width:250px;" onclick="cerrarModalQR()">Cerrar</button>
+  </div>
+
+  <script src="/leaflet/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = (typeof io !== 'undefined') ? io() : { on: function () {}, emit: function () {} };
+    let datosChofer = null;
+    let selfieTemporalBase64 = '';
+    let qrTemporalBase64 = '';
+    let viajeActivo = null;
+    let pinViajeVerificado = false;
+    let watchIdGPS = null;
+    let ofertasMap = {};
+    let mensajesChatActual = [];
+
+    let mapa = null;
+    let marcadorAuto = null;
+    let marcadorOrigen = null;
+    let marcadorDestino = null;
+    let lineaRuta = null;
+    let ultimaPosAuto = null;
+    let ultimaRutaCalculadaMs = 0;
+
+    window.addEventListener('load', function () {
+      const guardado = localStorage.getItem('gusdrive_chofer');
+      if (guardado) {
+        try {
+          datosChofer = JSON.parse(guardado);
+          selfieTemporalBase64 = datosChofer.fotoChofer || '';
+          qrTemporalBase64 = datosChofer.qrImagen || '';
+          mostrarPanel();
+        } catch (e) {
+          localStorage.removeItem('gusdrive_chofer');
+        }
+      }
+    });
+
+    function cambiarTabAuth(tab) {
+      const esLogin = tab === 'login';
+      document.getElementById('tabLogin').className = esLogin ? 'tab-auth activa' : 'tab-auth';
+      document.getElementById('tabRegistro').className = esLogin ? 'tab-auth' : 'tab-auth activa';
+      document.getElementById('formLogin').style.display = esLogin ? 'block' : 'none';
+      document.getElementById('formRegistro').style.display = esLogin ? 'none' : 'block';
+    }
+
+    function calcularAntiguedadChofer(fechaIso) {
+      if (!fechaIso) return '';
+      const fecha = new Date(fechaIso);
+      if (isNaN(fecha.getTime())) return '';
+
+      const fechaStr = fecha.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+      const diffMs = Date.now() - fecha.getTime();
+      const dias = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+
+      let textoAnt = '';
+      if (dias === 0) textoAnt = 'Hoy';
+      else if (dias === 1) textoAnt = '1 día';
+      else if (dias < 30) textoAnt = dias + ' días';
+      else {
+        const meses = Math.floor(dias / 30);
+        textoAnt = meses === 1 ? '1 mes' : meses + ' meses';
+      }
+
+      return '📅 Ingreso: ' + fechaStr + ' (' + textoAnt + ')';
+    }
+
+    async function iniciarSesionChofer() {
+      const telefono = document.getElementById('loginTelefono').value.trim();
+      const nip = document.getElementById('loginNip').value.trim();
+      const errEl = document.getElementById('errorLogin');
+      errEl.innerText = '';
+
+      if (!telefono || nip.length < 4) {
+        errEl.innerText = 'Ingresa tu teléfono de 10 dígitos y tu NIP de 4 dígitos.';
+        return;
+      }
+
+      const btn = document.getElementById('btnIniciarSesion');
+      btn.innerText = 'Verificando...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/choferes/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telefono: telefono, nip: nip })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errEl.innerText = data.error || 'No se pudo iniciar sesión.';
+          btn.innerText = '🚀 ENTRAR AL PANEL';
+          btn.disabled = false;
+          return;
+        }
+
+        datosChofer = data.chofer;
+        selfieTemporalBase64 = datosChofer.fotoChofer || '';
+        qrTemporalBase64 = datosChofer.qrImagen || '';
+        localStorage.setItem('gusdrive_chofer', JSON.stringify(datosChofer));
+        mostrarPanel();
+      } catch (e) {
+        errEl.innerText = 'Error de conexión con el servidor.';
+      }
+
+      btn.innerText = '🚀 ENTRAR AL PANEL';
+      btn.disabled = false;
+    }
+
+    function cerrarSesionChofer() {
+      if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
+      localStorage.removeItem('gusdrive_chofer');
+      datosChofer = null;
+      viajeActivo = null;
+      location.reload();
+    }
+
+    function iniciarMapaSiNoExiste() {
+      if (mapa || typeof L === 'undefined') return;
+      mapa = L.map('mapaChofer').setView([24.0226, -104.6828], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(mapa);
+      setTimeout(() => mapa.invalidateSize(), 300);
+    }
+
+    function centrarEnMiAuto() {
+      if (mapa && ultimaPosAuto) {
+        mapa.setView(ultimaPosAuto, 16);
+      }
+    }
+
+    async function trazarRutaCalles(origenLatLng, destinoLatLng, colorLinea, textoLeyenda) {
+      if (!mapa) return;
+      const ahora = Date.now();
+      if (ahora - ultimaRutaCalculadaMs < 4000) return;
+      ultimaRutaCalculadaMs = ahora;
+
+      const leyenda = document.getElementById('leyendaRuta');
+      if (leyenda) {
+        leyenda.style.display = 'block';
+        leyenda.innerText = textoLeyenda;
+      }
+
+      try {
+        const url = 'https://router.project-osrm.org/route/v1/driving/' +
+          origenLatLng[1] + ',' + origenLatLng[0] + ';' +
+          destinoLatLng[1] + ',' + destinoLatLng[0] +
+          '?overview=full&geometries=geojson';
+
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          if (lineaRuta) mapa.removeLayer(lineaRuta);
+          lineaRuta = L.polyline(coords, { color: colorLinea, weight: 5, opacity: 0.85 }).addTo(mapa);
+          mapa.fitBounds(lineaRuta.getBounds().pad(0.25));
+          return;
+        }
+      } catch (e) {
+        console.warn('No se pudo obtener ruta OSRM, usando línea directa:', e);
+      }
+
+      if (lineaRuta) mapa.removeLayer(lineaRuta);
+      lineaRuta = L.polyline([origenLatLng, destinoLatLng], { color: colorLinea, weight: 4, dashArray: '8, 8' }).addTo(mapa);
+      mapa.fitBounds(lineaRuta.getBounds().pad(0.25));
+    }
+
+    function limpiarRutaYMarcadoresViaje() {
+      if (!mapa) return;
+      if (marcadorOrigen) { mapa.removeLayer(marcadorOrigen); marcadorOrigen = null; }
+      if (marcadorDestino) { mapa.removeLayer(marcadorDestino); marcadorDestino = null; }
+      if (lineaRuta) { mapa.removeLayer(lineaRuta); lineaRuta = null; }
+      const leyenda = document.getElementById('leyendaRuta');
+      if (leyenda) leyenda.style.display = 'none';
+    }
+
+    function verOfertaEnMapa(idViaje) {
+      const viaje = ofertasMap[idViaje];
+      if (!viaje) return;
+      iniciarMapaSiNoExiste();
+      if (!mapa) return;
+      limpiarRutaYMarcadoresViaje();
+
+      const iconoPasajero = L.divIcon({ className: 'icono-emoji', html: '📍', iconSize: [30, 30], iconAnchor: [15, 30] });
+      const iconoDestino = L.divIcon({ className: 'icono-emoji', html: '🏁', iconSize: [30, 30], iconAnchor: [15, 30] });
+
+      const posOrigen = [viaje.origen.lat, viaje.origen.lng];
+      const posDestino = [viaje.destino.lat, viaje.destino.lng];
+
+      marcadorOrigen = L.marker(posOrigen, { icon: iconoPasajero }).addTo(mapa).bindPopup('Origen del pasajero');
+      marcadorDestino = L.marker(posDestino, { icon: iconoDestino }).addTo(mapa).bindPopup('Destino del viaje');
+
+      ultimaRutaCalculadaMs = 0;
+      trazarRutaCalles(posOrigen, posDestino, '#38bdf8', '👀 Vista previa de ruta');
+      document.getElementById('contenedorMapa').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function probarSonidoAlerta() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notas = [587.33, 880, 1174.66];
+        notas.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.14);
+          gain.gain.setValueAtTime(0.35, ctx.currentTime + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.14);
+          osc.stop(ctx.currentTime + i * 0.14 + 0.35);
+        });
+        if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+      } catch (e) {
+        console.warn('Audio bloqueado:', e);
+      }
+    }
+
+    function comprimirImagenDesdeInput(event, maxLado, calidad, callback) {
+      const archivo = event.target.files[0];
+      if (!archivo) return;
+
+      const lector = new FileReader();
+      lector.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          let ancho = img.width;
+          let alto = img.height;
+
+          if (ancho > alto && ancho > maxLado) {
+            alto = Math.round((alto * maxLado) / ancho);
+            ancho = maxLado;
+          } else if (alto > maxLado) {
+            ancho = Math.round((ancho * maxLado) / alto);
+            alto = maxLado;
+          }
+
+          canvas.width = ancho;
+          canvas.height = alto;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, ancho, alto);
+
+          callback(canvas.toDataURL('image/jpeg', calidad));
+        };
+        img.src = e.target.result;
+      };
+      lector.readAsDataURL(archivo);
+    }
+
+    function procesarSelfieChofer(event) {
+      comprimirImagenDesdeInput(event, 400, 0.8, function (base64) {
+        selfieTemporalBase64 = base64;
+        const preview = document.getElementById('previewSelfie');
+        preview.src = selfieTemporalBase64;
+        preview.style.display = 'block';
+      });
+    }
+
+    function procesarImagenQR(event) {
+      comprimirImagenDesdeInput(event, 500, 0.8, function (base64) {
+        qrTemporalBase64 = base64;
+        const preview = document.getElementById('previewQr');
+        preview.src = qrTemporalBase64;
+        preview.style.display = 'block';
+      });
+    }
+
+    async function guardarPerfil() {
+      const nombre = document.getElementById('regNombre').value.trim();
+      const telefono = document.getElementById('regTelefono').value.trim();
+      const nip = document.getElementById('regNip').value.trim();
+      const auto = document.getElementById('regAuto').value.trim();
+      const placas = document.getElementById('regPlacas').value.trim().toUpperCase();
+
+      if (!nombre || !telefono || !auto || !placas) {
+        alert('Por favor completa todos los campos de texto.');
+        return;
+      }
+
+      if (nip.length < 4) {
+        alert('Por favor crea un NIP numérico de 4 dígitos para iniciar sesión.');
+        return;
+      }
+
+      if (!selfieTemporalBase64) {
+        alert('Por favor tómate tu foto de perfil con la cámara frontal.');
+        return;
+      }
+
+      if (!qrTemporalBase64) {
+        alert('Por favor sube la imagen de tu Código QR de Servicio Público Digital.');
+        return;
+      }
+
+      const idExistente = 'CH-' + telefono;
+
+      datosChofer = {
+        idChofer: idExistente,
+        choferNombre: nombre,
+        telefono: telefono,
+        nip: nip,
+        auto: auto,
+        placas: placas,
+        fotoChofer: selfieTemporalBase64,
+        qrImagen: qrTemporalBase64,
+        aprobado: false,
+        pausado: false
+      };
+
+      const btn = document.getElementById('btnGuardarPerfil');
+      btn.innerText = 'Guardando en la nube...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/choferes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datosChofer)
+        });
+        const respuesta = await res.json();
+        if (!res.ok) {
+          alert(respuesta.error || 'No se pudo guardar el perfil.');
+          btn.innerText = '🔵 GUARDAR Y SOLICITAR ACCESO';
+          btn.disabled = false;
+          return;
+        }
+        if (respuesta.chofer) {
+          datosChofer = respuesta.chofer;
+        }
+      } catch (e) {
+        console.warn('Error sincronizando con servidor:', e);
+      }
+
+      btn.innerText = '🔵 GUARDAR Y SOLICITAR ACCESO';
+      btn.disabled = false;
+
+      delete datosChofer.nip;
+      localStorage.setItem('gusdrive_chofer', JSON.stringify(datosChofer));
+      mostrarPanel();
+    }
+
+    async function mostrarPanel() {
+      document.getElementById('vistaAcceso').style.display = 'none';
+      document.getElementById('vistaPanel').style.display = 'block';
+
+      const avatar = document.getElementById('avatarPerfilChofer');
+      if (avatar) {
+        avatar.src = datosChofer.fotoChofer || '/logo.png';
+      }
+
+      const antiguedadStr = calcularAntiguedadChofer(datosChofer.fechaRegistro);
+      const lineaAntiguedad = antiguedadStr
+        ? '<div style="font-size:11px; color:#94a3b8; margin-top:2px;">' + antiguedadStr + '</div>'
+        : '';
+
+      document.getElementById('resumenChofer').innerHTML =
+        '<b>' + datosChofer.choferNombre + '</b><br>' +
+        datosChofer.auto + ' • <b>' + datosChofer.placas + '</b>' +
+        lineaAntiguedad +
+        '<div id="estadoGpsTexto" style="font-size:11px; color:#fbbf24; margin-top:3px;">📡 Buscando señal GPS...</div>';
+
+      await verificarEstadoAprobacion();
+    }
+
+    async function verificarEstadoAprobacion() {
+      try {
+        const res = await fetch('/api/choferes/' + datosChofer.idChofer);
+        if (res.ok) {
+          const infoServidor = await res.json();
+          datosChofer.aprobado = Boolean(infoServidor.aprobado);
+          datosChofer.pausado = Boolean(infoServidor.pausado);
+          if (infoServidor.fotoChofer) datosChofer.fotoChofer = infoServidor.fotoChofer;
+          if (infoServidor.fechaRegistro) datosChofer.fechaRegistro = infoServidor.fechaRegistro;
+          localStorage.setItem('gusdrive_chofer', JSON.stringify(datosChofer));
+        }
+      } catch (e) {
+        console.warn('No se pudo consultar estatus:', e);
+      }
+
+      if (!datosChofer.aprobado) {
+        document.getElementById('bloquePendiente').style.display = 'block';
+        document.getElementById('bloquePausado').style.display = 'none';
+        document.getElementById('bloqueOperativo').style.display = 'none';
+        document.getElementById('estadoConexion').innerText = '🟡 Pendiente de aprobación del administrador';
+      } else if (datosChofer.pausado) {
+        document.getElementById('bloquePendiente').style.display = 'none';
+        document.getElementById('bloquePausado').style.display = 'block';
+        document.getElementById('bloqueOperativo').style.display = 'none';
+        document.getElementById('estadoConexion').innerText = '🔴 Suscripción semanal pausada';
+      } else {
+        document.getElementById('bloquePendiente').style.display = 'none';
+        document.getElementById('bloquePausado').style.display = 'none';
+        document.getElementById('bloqueOperativo').style.display = 'block';
+        document.getElementById('estadoConexion').innerText = '🔵 Autorizado y en línea - Listo para viajes';
+        iniciarMapaSiNoExiste();
+        iniciarEnvioGPS();
+      }
+    }
+
+    socket.on('chofer_estado_actualizado', (data) => {
+      if (datosChofer && data.idChofer === datosChofer.idChofer) {
+        datosChofer.aprobado = Boolean(data.aprobado);
+        datosChofer.pausado = Boolean(data.pausado);
+        localStorage.setItem('gusdrive_chofer', JSON.stringify(datosChofer));
+        verificarEstadoAprobacion();
+      }
+    });
+
+    function abrirModalQR() {
+      if (!datosChofer || !datosChofer.qrImagen) {
+        alert('No hay imagen QR guardada.');
+        return;
+      }
+      document.getElementById('imagenQrGrande').src = datosChofer.qrImagen;
+      document.getElementById('datosQrModal').innerText =
+        datosChofer.choferNombre + ' • Placas: ' + datosChofer.placas;
+      document.getElementById('modalQr').style.display = 'flex';
+    }
+
+    function cerrarModalQR() {
+      document.getElementById('modalQr').style.display = 'none';
+    }
+
+    socket.on('connect', () => {
+      if (datosChofer && datosChofer.aprobado && !datosChofer.pausado) {
+        document.getElementById('estadoConexion').innerText = '🔵 Autorizado y en línea - Listo para viajes';
+      }
+    });
+
+    socket.on('disconnect', () => {
+      if (datosChofer) {
+        document.getElementById('estadoConexion').innerText = '🔴 Reconectando con el servidor...';
+      }
+    });
+
+    socket.on('nueva_oferta_viaje', (viaje) => {
+      if (!datosChofer || !datosChofer.aprobado || datosChofer.pausado || viajeActivo) return;
+
+      ofertasMap[viaje.idViaje] = viaje;
+      probarSonidoAlerta();
+
+      const vacio = document.getElementById('mensajeVacio');
+      if (vacio) vacio.remove();
+
+      const esTaximetro = viaje.modalidad === 'TAXIMETRO';
+      const infoKm = viaje.distanciaKm ? viaje.distanciaKm + ' km' : '';
+      const tituloPrecio = esTaximetro
+        ? '<div class="precio-taximetro">📟 TAXÍMETRO <span style="font-size:13px; color:#cbd5e1;">(Tarifa oficial • ' + infoKm + ')</span></div>'
+        : '<div class="precio">$' + viaje.oferta + ' MXN <span style="font-size:13px; color:#94a3b8;">(Efectivo • ' + infoKm + ')</span></div>';
+
+      const baseContra = esTaximetro ? 40 : Number(viaje.oferta || 40);
+
+      const botonContraHtml = esTaximetro
+        ? ''
+        : '<button type="button" class="btn btn-naranja" onclick="toggleContraoferta(\'' + viaje.idViaje + '\')">💬 Contraoferta</button>';
+
+      const div = document.createElement('div');
+      div.className = 'tarjeta';
+      div.id = 'oferta-' + viaje.idViaje;
+      div.innerHTML =
+        tituloPrecio +
+        '<div class="dato">👤 <b>Pasajero:</b> ' + (viaje.contactoVisible || viaje.pasajeroTelefono) + '</div>' +
+        '<div class="dato">📍 <b>Origen:</b> ' + viaje.origen.lat.toFixed(4) + ', ' + viaje.origen.lng.toFixed(4) + '</div>' +
+        '<div class="dato">🏁 <b>Destino:</b> ' + viaje.destino.lat.toFixed(4) + ', ' + viaje.destino.lng.toFixed(4) + '</div>' +
+        '<button type="button" class="btn btn-celeste" onclick="verOfertaEnMapa(\'' + viaje.idViaje + '\')">🗺️ Ver ruta en el mapa</button>' +
+        '<div class="fila-botones-oferta">' +
+          '<button type="button" class="btn btn-verde" onclick="aceptarViajePorId(\'' + viaje.idViaje + '\')">✅ ACEPTAR</button>' +
+          botonContraHtml +
+          '<button type="button" class="btn btn-rojo" onclick="rechazarOfertaLocal(\'' + viaje.idViaje + '\')">❌ Rechazar</button>' +
+        '</div>' +
+        '<div class="panel-contraoferta" id="panel-co-' + viaje.idViaje + '">' +
+          '<div style="font-size:13px; color:#fbbf24; font-weight:bold;">Elige o escribe tu contraoferta (MXN):</div>' +
+          '<div class="chips-contra">' +
+            '<button type="button" class="chip-monto" onclick="enviarContraoferta(\'' + viaje.idViaje + '\', ' + (baseContra + 10) + ')">$' + (baseContra + 10) + '</button>' +
+            '<button type="button" class="chip-monto" onclick="enviarContraoferta(\'' + viaje.idViaje + '\', ' + (baseContra + 15) + ')">$' + (baseContra + 15) + '</button>' +
+            '<button type="button" class="chip-monto" onclick="enviarContraoferta(\'' + viaje.idViaje + '\', ' + (baseContra + 20) + ')">$' + (baseContra + 20) + '</button>' +
+          '</div>' +
+          '<div style="display:flex; gap:6px; margin-top:6px;">' +
+            '<input type="number" id="input-co-' + viaje.idViaje + '" placeholder="Otro monto ($25 mín)" style="flex:1; padding:10px; border-radius:8px; border:1px solid #475569; background:#1e293b; color:#fff;" />' +
+            '<button type="button" class="btn btn-naranja" style="width:auto; margin-top:0; padding:0 14px;" onclick="enviarContraofertaManual(\'' + viaje.idViaje + '\')">Enviar</button>' +
+          '</div>' +
+          '<div id="estado-co-' + viaje.idViaje + '" style="font-size:12px; color:#38bdf8; margin-top:6px;"></div>' +
+        '</div>';
+      document.getElementById('listaOfertas').prepend(div);
+    });
+
+    function rechazarOfertaLocal(idViaje) {
+      const el = document.getElementById('oferta-' + idViaje);
+      if (el) el.remove();
+      delete ofertasMap[idViaje];
+      limpiarRutaYMarcadoresViaje();
+      const lista = document.getElementById('listaOfertas');
+      if (lista && lista.children.length === 0) {
+        lista.innerHTML = '<p style="text-align:center; color:#94a3b8;" id="mensajeVacio">Esperando solicitudes de pasajeros...</p>';
+      }
+    }
+
+    function toggleContraoferta(idViaje) {
+      const panel = document.getElementById('panel-co-' + idViaje);
+      if (!panel) return;
+      panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function enviarContraoferta(idViaje, monto) {
+      const viaje = ofertasMap[idViaje];
+      if (!viaje) return;
+
+      socket.emit('enviar_contraoferta', {
+        idViaje: viaje.idViaje,
+        pasajeroTelefono: viaje.pasajeroTelefono,
+        idChofer: datosChofer.idChofer,
+        choferNombre: datosChofer.choferNombre,
+        auto: datosChofer.auto,
+        placas: datosChofer.placas,
+        montoPropuesto: monto
+      });
+
+      const est = document.getElementById('estado-co-' + idViaje);
+      if (est) {
+        est.style.color = '#38bdf8';
+        est.innerText = '⏳ Contraoferta de $' + monto + ' enviada. Esperando respuesta del pasajero...';
+      }
+    }
+
+    function enviarContraofertaManual(idViaje) {
+      const input = document.getElementById('input-co-' + idViaje);
+      if (!input) return;
+      const monto = Math.round(Number(input.value));
+      if (isNaN(monto) || monto < 25) {
+        alert('El monto mínimo permitido es de $25 MXN.');
+        return;
+      }
+      enviarContraoferta(idViaje, monto);
+    }
+
+    socket.on('contraoferta_aceptada', (data) => {
+      const viajeBase = ofertasMap[data.idViaje] || data;
+      viajeBase.oferta = data.oferta;
+      viajeBase.modalidad = 'OFERTA';
+      if (data.contactoVisible) viajeBase.contactoVisible = data.contactoVisible;
+      probarSonidoAlerta();
+      iniciarPanelViajeAsignado(viajeBase);
+    });
+
+    socket.on('contraoferta_rechazada', (data) => {
+      const est = document.getElementById('estado-co-' + data.idViaje);
+      if (est) {
+        est.style.color = '#f87171';
+        est.innerText = '❌ El pasajero rechazó tu contraoferta de $' + data.montoPropuesto + '.';
+      }
+    });
+
+    socket.on('viaje_tomado', (data) => {
+      if (viajeActivo && viajeActivo.idViaje === data.idViaje) return;
+      const el = document.getElementById('oferta-' + data.idViaje);
+      if (el) el.remove();
+      delete ofertasMap[data.idViaje];
+    });
+
+    socket.on('viaje_cancelado_pasajero', (data) => {
+      if (viajeActivo && viajeActivo.idViaje === data.idViaje) {
+        probarSonidoAlerta();
+        alert('⚠️ El pasajero canceló el viaje.');
+        limpiarEstadoTrasCierreViaje();
+      }
+    });
+
+    function aceptarViajePorId(idViaje) {
+      const viaje = ofertasMap[idViaje];
+      if (!viaje) return;
+
+      socket.emit('aceptar_viaje', {
+        idViaje: viaje.idViaje,
+        pasajeroTelefono: viaje.pasajeroTelefono,
+        idChofer: datosChofer.idChofer,
+        choferNombre: datosChofer.choferNombre,
+        auto: datosChofer.auto,
+        placas: datosChofer.placas
+      });
+
+      iniciarPanelViajeAsignado(viaje);
+    }
+
+    function iniciarPanelViajeAsignado(viaje) {
+      viajeActivo = viaje;
+      pinViajeVerificado = false;
+      mensajesChatActual = [];
+      ofertasMap = {};
+
+      socket.emit('unirse_rastreo', viaje.idViaje);
+
+      document.getElementById('listaOfertas').innerHTML = '';
+      renderizarViajeActivo(false);
+      iniciarEnvioGPS();
+
+      iniciarMapaSiNoExiste();
+      if (mapa) {
+        limpiarRutaYMarcadoresViaje();
+        const iconoPasajero = L.divIcon({ className: 'icono-emoji', html: '📍', iconSize: [30, 30], iconAnchor: [15, 30] });
+        const iconoDestino = L.divIcon({ className: 'icono-emoji', html: '🏁', iconSize: [30, 30], iconAnchor: [15, 30] });
+
+        marcadorOrigen = L.marker([viaje.origen.lat, viaje.origen.lng], { icon: iconoPasajero }).addTo(mapa).bindPopup('Punto de recogida');
+        marcadorDestino = L.marker([viaje.destino.lat, viaje.destino.lng], { icon: iconoDestino }).addTo(mapa).bindPopup('Destino final');
+
+        if (ultimaPosAuto) {
+          ultimaRutaCalculadaMs = 0;
+          trazarRutaCalles(ultimaPosAuto, [viaje.origen.lat, viaje.origen.lng], '#38bdf8', '🔵 En camino por el pasajero');
+        }
+      }
+    }
+
+    function renderizarViajeActivo(pinValidado) {
+      const esTaximetro = viajeActivo.modalidad === 'TAXIMETRO';
+      const encabezadoTarifa = esTaximetro
+        ? '<div class="precio-taximetro">📟 TAXÍMETRO OFICIAL</div>'
+        : '<div class="precio">$' + viajeActivo.oferta + ' MXN</div>';
+
+      const bloquePin = pinValidado
+        ? '<div style="background:rgba(22, 163, 74, 0.2); border:1px solid #22c55e; color:#4ade80; padding:10px; border-radius:8px; text-align:center; margin-top:10px; font-weight:bold;">✅ PIN Verificado - En ruta al destino</div>' +
+          '<button type="button" class="btn btn-rojo" id="btnFinalizar" onclick="finalizarViaje()">🏁 FINALIZAR VIAJE</button>'
+        : '<div class="caja-pin">' +
+            '<div style="font-size:13px; margin-bottom:8px; color:#cbd5e1;">Pide el PIN de 4 dígitos al pasajero:</div>' +
+            '<input type="text" id="inputPin" class="input-pin" maxlength="4" placeholder="0000" inputmode="numeric" />' +
+            '<div id="mensajeErrorPin" class="error-pin"></div>' +
+            '<button type="button" class="btn btn-azul" onclick="verificarPin()">🔐 VALIDAR PIN E INICIAR</button>' +
+          '</div>';
+
+      document.getElementById('contenedorViajeActivo').innerHTML =
+        '<div class="tarjeta viaje-activo">' +
+          '<div style="color:#38bdf8; font-weight:bold; margin-bottom:6px;">🚀 VIAJE ACTIVO (' + viajeActivo.idViaje + ')</div>' +
+          encabezadoTarifa +
+          '<div class="dato">👤 <b>Pasajero:</b> ' + (viajeActivo.contactoVisible || viajeActivo.pasajeroTelefono) + '</div>' +
+          '<div class="caja-chat">' +
+            '<div style="font-size:12px; color:#38bdf8; font-weight:bold; margin-bottom:6px;">💬 Chat directo con el pasajero</div>' +
+            '<div class="lista-mensajes-chat" id="listaMensajesChat"></div>' +
+            '<div class="rapidos-chat">' +
+              '<button type="button" class="chip-rapido" onclick="enviarMensajeRapido(\'🚕 Ya llegué, estoy afuera\')">🚕 Ya llegué</button>' +
+              '<button type="button" class="chip-rapido" onclick="enviarMensajeRapido(\'🚦 Voy en camino, llego en 3 min\')">🚦 Llego en 3 min</button>' +
+              '<button type="button" class="chip-rapido" onclick="enviarMensajeRapido(\'👋 ¿En qué punto exacto te ubicas?\')">👋 ¿Dónde te ubicas?</button>' +
+            '</div>' +
+            '<div class="form-chat">' +
+              '<input type="text" id="inputChatChofer" placeholder="Escribe un mensaje..." onkeydown="if(event.key===\'Enter\') enviarMensajeChatChofer()" />' +
+              '<button type="button" onclick="enviarMensajeChatChofer()">Enviar</button>' +
+            '</div>' +
+          '</div>' +
+          bloquePin +
+        '</div>';
+
+      renderizarMensajesChat();
+    }
+
+    function renderizarMensajesChat() {
+      const contenedor = document.getElementById('listaMensajesChat');
+      if (!contenedor) return;
+
+      if (mensajesChatActual.length === 0) {
+        contenedor.innerHTML = '<div style="font-size:12px; color:#64748b; text-align:center; padding:8px;">Sin mensajes aún. Escribe aquí para avisar al pasajero.</div>';
+        return;
+      }
+
+      contenedor.innerHTML = mensajesChatActual.map(m => {
+        const clase = m.remitente === 'chofer' ? 'burbuja-msg msg-chofer' : 'burbuja-msg msg-pasajero';
+        return '<div class="' + clase + '">' +
+          '<div>' + m.texto + '</div>' +
+          '<div class="hora-msg">' + (m.hora || '') + '</div>' +
+        '</div>';
+      }).join('');
+
+      contenedor.scrollTop = contenedor.scrollHeight;
+    }
+
+    function enviarMensajeRapido(texto) {
+      if (!viajeActivo) return;
+      socket.emit('enviar_mensaje_chofer', {
+        idViaje: viajeActivo.idViaje,
+        texto: texto
+      });
+    }
+
+    function enviarMensajeChatChofer() {
+      const input = document.getElementById('inputChatChofer');
+      if (!input || !viajeActivo) return;
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      socket.emit('enviar_mensaje_chofer', {
+        idViaje: viajeActivo.idViaje,
+        texto: texto
+      });
+      input.value = '';
+    }
+
+    socket.on('mensaje_chat_viaje', (msg) => {
+      if (!viajeActivo || msg.idViaje !== viajeActivo.idViaje) return;
+      mensajesChatActual.push(msg);
+      renderizarMensajesChat();
+      if (msg.remitente === 'pasajero') {
+        probarSonidoAlerta();
+      }
+    });
+
+    function verificarPin() {
+      const pinIngresado = document.getElementById('inputPin').value;
+      socket.emit('validar_pin', {
+        idViaje: viajeActivo.idViaje,
+        pinIngresado: pinIngresado
+      });
+    }
+
+    socket.on('resultado_pin', (res) => {
+      if (res.exito) {
+        pinViajeVerificado = true;
+        renderizarViajeActivo(true);
+        if (mapa && viajeActivo && ultimaPosAuto) {
+          ultimaRutaCalculadaMs = 0;
+          trazarRutaCalles(ultimaPosAuto, [viajeActivo.destino.lat, viajeActivo.destino.lng], '#22c55e', '🟢 En ruta al destino');
+        }
+      } else {
+        document.getElementById('mensajeErrorPin').innerText = res.mensaje;
+      }
+    });
+
+    function iniciarEnvioGPS() {
+      if (watchIdGPS !== null) return;
+
+      const labelGps = document.getElementById('estadoGpsTexto');
+
+      if (!('geolocation' in navigator)) {
+        if (labelGps) {
+          labelGps.style.color = '#f87171';
+          labelGps.innerText = '❌ Navegador sin soporte GPS';
+        }
+        return;
+      }
+
+      watchIdGPS = navigator.geolocation.watchPosition(
+        (posicion) => {
+          const latReal = posicion.coords.latitude;
+          const lngReal = posicion.coords.longitude;
+          ultimaPosAuto = [latReal, lngReal];
+
+          if (labelGps) {
+            labelGps.style.color = '#38bdf8';
+            labelGps.innerText = '📡 GPS Activo (' + latReal.toFixed(4) + ', ' + lngReal.toFixed(4) + ')';
+          }
+
+          if (mapa) {
+            const iconoAuto = L.divIcon({ className: 'icono-emoji', html: '🚕', iconSize: [30, 30], iconAnchor: [15, 15] });
+            if (!marcadorAuto) {
+              marcadorAuto = L.marker(ultimaPosAuto, { icon: iconoAuto }).addTo(mapa).bindPopup('Tu ubicación');
+              mapa.setView(ultimaPosAuto, 15);
+            } else {
+              marcadorAuto.setLatLng(ultimaPosAuto);
+            }
+
+            if (viajeActivo) {
+              const objetivo = pinViajeVerificado
+                ? [viajeActivo.destino.lat, viajeActivo.destino.lng]
+                : [viajeActivo.origen.lat, viajeActivo.origen.lng];
+              const color = pinViajeVerificado ? '#22c55e' : '#38bdf8';
+              const texto = pinViajeVerificado ? '🟢 En ruta al destino' : '🔵 En camino por el pasajero';
+              trazarRutaCalles(ultimaPosAuto, objetivo, color, texto);
+            }
+          }
+
+          socket.emit('actualizar_gps_chofer', {
+            idChofer: datosChofer.idChofer,
+            idViajeActivo: viajeActivo ? viajeActivo.idViaje : null,
+            lat: latReal,
+            lng: lngReal
+          });
+        },
+        (error) => {
+          console.error('Error leyendo GPS:', error.message);
+          if (labelGps) {
+            labelGps.style.color = '#f87171';
+            labelGps.innerText = '⚠️ Activa el permiso de Ubicación';
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 2000,
+          timeout: 10000
+        }
+      );
+    }
+
+    function limpiarEstadoTrasCierreViaje() {
+      viajeActivo = null;
+      pinViajeVerificado = false;
+      mensajesChatActual = [];
+      limpiarRutaYMarcadoresViaje();
+      document.getElementById('contenedorViajeActivo').innerHTML = '';
+      document.getElementById('listaOfertas').innerHTML = '<p style="text-align:center; color:#94a3b8;" id="mensajeVacio">Esperando solicitudes de pasajeros...</p>';
+    }
+
+    async function finalizarViaje() {
+      if (!viajeActivo) return;
+      const idViajeCerrar = viajeActivo.idViaje;
+      const btn = document.getElementById('btnFinalizar');
+      if (btn) {
+        btn.innerText = 'Cerrando viaje...';
+        btn.disabled = true;
+      }
+
+      try {
+        await fetch('/api/viajes/' + idViajeCerrar + '/finalizar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+      } catch (e) {
+        console.error('Error cerrando viaje:', e);
+      }
+
+      limpiarEstadoTrasCierreViaje();
+    }
+  </script>
+</body>
+</html>
