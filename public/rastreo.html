@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Rastreo en Vivo</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="stylesheet" href="/leaflet/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; background: #0f172a; color: #fff; }
+    .top-bar { display: flex; align-items: center; justify-content: center; gap: 10px; background: #0f172a; padding: 10px 16px; border-bottom: 1px solid #334155; z-index: 1000; }
+    .top-logo { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35); }
+    .top-logo img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.08); }
+    .top-title { font-size: 19px; font-weight: bold; color: #38bdf8; }
+    #mapa { flex: 1; width: 100%; }
+    .panel-info { background: #1e293b; padding: 16px 18px; border-top: 2px solid #38bdf8; border-radius: 18px 18px 0 0; z-index: 1000; box-shadow: 0 -6px 20px rgba(0,0,0,0.4); }
+    .titulo { font-size: 17px; font-weight: bold; color: #38bdf8; margin-bottom: 10px; }
+    .chofer-card { display: flex; align-items: center; gap: 12px; }
+    .foto-chofer-rastreo { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 2px solid #38bdf8; background: #0f172a; flex-shrink: 0; }
+    .detalle { font-size: 14px; color: #cbd5e1; margin: 2px 0; }
+    .tarifa-info { font-size: 13px; color: #fbbf24; font-weight: bold; margin: 3px 0; }
+    .placas { display: inline-block; background: #0f172a; border: 1px solid #334155; padding: 4px 10px; border-radius: 8px; font-weight: bold; color: #38bdf8; margin-top: 4px; font-size: 13px; }
+    .icono-emoji { font-size: 28px; text-align: center; line-height: 30px; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="top-logo">
+      <img src="/logo.png" alt="Logo GusDrive">
+    </div>
+    <div class="top-title">GusDrive</div>
+  </div>
+
+  <div id="mapa"></div>
+
+  <div class="panel-info">
+    <div class="titulo" id="estadoViaje">🚕 Tu conductor va en camino</div>
+    <div class="chofer-card">
+      <img id="fotoChoferRastreo" class="foto-chofer-rastreo" src="/logo.png" alt="Conductor" />
+      <div>
+        <div class="detalle" id="infoChofer">Cargando datos del conductor...</div>
+        <div class="tarifa-info" id="infoTarifa"></div>
+        <div class="placas" id="infoPlacas">---</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/leaflet/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const partesUrl = window.location.pathname.split('/');
+    const idViaje = partesUrl[partesUrl.length - 1];
+
+    const mapa = L.map('mapa').setView([24.0226, -104.6828], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(mapa);
+
+    const iconoAuto = L.divIcon({ className: 'icono-emoji', html: '🚕', iconSize: [30, 30], iconAnchor: [15, 15] });
+    const iconoPasajero = L.divIcon({ className: 'icono-emoji', html: '📍', iconSize: [30, 30], iconAnchor: [15, 30] });
+    const iconoDestino = L.divIcon({ className: 'icono-emoji', html: '🏁', iconSize: [30, 30], iconAnchor: [15, 30] });
+
+    let marcadorAuto = null;
+    let marcadorPasajero = null;
+    let marcadorDestino = null;
+    let lineaRuta = null;
+    let estadoActualViaje = 'EN_CAMINO';
+    let coordsOrigen = null;
+    let coordsDestino = null;
+    let ultimaRutaMs = 0;
+
+    async function trazarRutaCalles(desde, hasta, color) {
+      const ahora = Date.now();
+      if (ahora - ultimaRutaMs < 4000) return;
+      ultimaRutaMs = ahora;
+
+      try {
+        const url = 'https://router.project-osrm.org/route/v1/driving/' +
+          desde[1] + ',' + desde[0] + ';' +
+          hasta[1] + ',' + hasta[0] +
+          '?overview=full&geometries=geojson';
+
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const puntos = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          if (lineaRuta) mapa.removeLayer(lineaRuta);
+          lineaRuta = L.polyline(puntos, { color: color, weight: 5, opacity: 0.85 }).addTo(mapa);
+          mapa.fitBounds(lineaRuta.getBounds().pad(0.25));
+          return;
+        }
+      } catch (e) {
+        console.warn('Error obteniendo ruta OSRM:', e);
+      }
+
+      if (lineaRuta) mapa.removeLayer(lineaRuta);
+      lineaRuta = L.polyline([desde, hasta], { color: color, weight: 4, dashArray: '8, 8' }).addTo(mapa);
+      mapa.fitBounds(lineaRuta.getBounds().pad(0.25));
+    }
+
+    function aplicarEstadoVisual(estado) {
+      estadoActualViaje = estado;
+      const titulo = document.getElementById('estadoViaje');
+      if (estado === 'EN_CURSO') {
+        titulo.innerText = '🚀 Viaje en curso hacia tu destino';
+        titulo.style.color = '#4ade80';
+      } else if (estado === 'FINALIZADO') {
+        titulo.innerText = '🏁 Has llegado a tu destino';
+        titulo.style.color = '#94a3b8';
+        if (lineaRuta) {
+          mapa.removeLayer(lineaRuta);
+          lineaRuta = null;
+        }
+      }
+    }
+
+    fetch('/api/viaje/' + idViaje)
+      .then(res => res.json())
+      .then(data => {
+        if (data.error) {
+          document.getElementById('estadoViaje').innerText = '⚠️ Este viaje ya finalizó o no existe';
+          return;
+        }
+
+        const fotoEl = document.getElementById('fotoChoferRastreo');
+        if (fotoEl && data.fotoChofer) {
+          fotoEl.src = data.fotoChofer;
+        }
+
+        document.getElementById('infoChofer').innerText = data.choferNombre + ' • ' + data.auto;
+        document.getElementById('infoPlacas').innerText = 'Placas: ' + data.placas;
+
+        const tarifaEl = document.getElementById('infoTarifa');
+        if (data.modalidad === 'TAXIMETRO') {
+          tarifaEl.innerText = '📟 Tarifa: Taxímetro oficial';
+        } else {
+          tarifaEl.innerText = '💵 Tarifa acordada: $' + (data.oferta || 0) + ' MXN';
+        }
+
+        aplicarEstadoVisual(data.estado);
+
+        if (data.origen) {
+          coordsOrigen = [data.origen.lat, data.origen.lng];
+          marcadorPasajero = L.marker(coordsOrigen, { icon: iconoPasajero })
+            .addTo(mapa)
+            .bindPopup('Punto de recogida')
+            .openPopup();
+          mapa.setView(coordsOrigen, 15);
+        }
+
+        if (data.destino) {
+          coordsDestino = [data.destino.lat, data.destino.lng];
+          marcadorDestino = L.marker(coordsDestino, { icon: iconoDestino })
+            .addTo(mapa)
+            .bindPopup('Destino final');
+        }
+      });
+
+    socket.emit('unirse_rastreo', idViaje);
+
+    socket.on('ubicacion_auto_en_vivo', (coords) => {
+      const posAuto = [coords.lat, coords.lng];
+      if (!marcadorAuto) {
+        marcadorAuto = L.marker(posAuto, { icon: iconoAuto }).addTo(mapa);
+      } else {
+        marcadorAuto.setLatLng(posAuto);
+      }
+
+      if (estadoActualViaje === 'EN_CURSO' && coordsDestino) {
+        trazarRutaCalles(posAuto, coordsDestino, '#22c55e');
+      } else if (estadoActualViaje === 'EN_CAMINO' && coordsOrigen) {
+        trazarRutaCalles(posAuto, coordsOrigen, '#38bdf8');
+      } else {
+        mapa.panTo(posAuto);
+      }
+    });
+
+    socket.on('estado_viaje_actualizado', (data) => {
+      aplicarEstadoVisual(data.estado);
+      ultimaRutaMs = 0;
+    });
+  </script>
+</body>
+</html>
