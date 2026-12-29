@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Panel Administrador</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #fff; margin: 0; padding: 16px; }
+
+    .header-brand { text-align: center; margin: 4px 0 16px; }
+    .logo-wrap { width: 76px; height: 76px; border-radius: 20px; margin: 0 auto 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35); background: transparent; }
+    .logo-img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.08); }
+    h1 { color: #38bdf8; margin: 0 0 4px; font-size: 26px; }
+    .subtitulo { color: #94a3b8; font-size: 13px; margin: 0; }
+
+    .login-box { max-width: 380px; margin: 24px auto; background: #1e293b; padding: 26px 22px; border-radius: 16px; border: 1px solid #334155; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    .login-box input { width: 100%; padding: 13px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; margin: 12px 0; }
+    .login-box input:focus { outline: none; border-color: #38bdf8; }
+
+    .btn { width: 100%; padding: 13px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; font-weight: bold; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+    .btn:hover { opacity: 0.92; }
+
+    .btn-aprobar { width: 100%; padding: 10px; background: #16a34a; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-pausar { width: 100%; padding: 10px; background: #d97706; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-reactivar { width: 100%; padding: 10px; background: #0284c7; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-ver-chat { padding: 7px 12px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+
+    .resumen-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 820px; margin: 0 auto 18px; }
+    .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px 6px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: bold; color: #38bdf8; }
+    .stat-label { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+    .tabs { display: flex; gap: 8px; max-width: 820px; margin: 0 auto 16px; }
+    .tab { flex: 1; padding: 11px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px; text-align: center; }
+    .tab.activa { background: rgba(56, 189, 248, 0.15); border-color: #38bdf8; color: #38bdf8; }
+
+    .contenedor { max-width: 820px; margin: 0 auto; }
+    .item-card { position: relative; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px 16px 16px 46px; margin-bottom: 12px; }
+    .item-card.sin-eliminar { padding-left: 16px; }
+    .btn-eliminar { position: absolute; top: 12px; left: 12px; width: 26px; height: 26px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; font-size: 13px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0; }
+    .btn-eliminar:hover { background: #ef4444; color: #fff; }
+
+    .chofer-flex { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .qr-thumb { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; border: 2px solid #38bdf8; background: #fff; cursor: pointer; flex-shrink: 0; }
+    .badge-estado { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; vertical-align: middle; }
+    .st-FINALIZADO { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .st-EN_CURSO, .st-EN_CAMINO { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; }
+    .st-SOLICITADO { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+    .st-CANCELADO { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+    .badge-aprobado { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-pendiente { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+    .badge-pausado { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+    .badge-canal-wa { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-canal-tg { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; }
+
+    .antiguedad-tag { display: inline-block; background: #0f172a; border: 1px solid #334155; color: #94a3b8; font-size: 12px; padding: 3px 8px; border-radius: 6px; margin-top: 6px; }
+
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.94); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 20px; }
+    .modal img { max-width: 90%; max-height: 75vh; border-radius: 12px; border: 3px solid #38bdf8; background: #fff; padding: 8px; }
+    .caja-modal-chat { background: #1e293b; border: 1px solid #38bdf8; border-radius: 14px; padding: 18px; width: 100%; max-width: 460px; max-height: 80vh; display: flex; flex-direction: column; }
+    .lista-chat-modal { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #0f172a; border-radius: 10px; margin: 12px 0; }
+    .burbuja-admin { max-width: 85%; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.35; }
+    .b-chofer { align-self: flex-end; background: #2563eb; color: #fff; }
+    .b-pasajero { align-self: flex-start; background: #334155; color: #f8fafc; }
+  </style>
+</head>
+<body>
+
+  <div class="header-brand">
+    <div class="logo-wrap">
+      <img src="/logo.png" alt="Logo GusDrive" class="logo-img">
+    </div>
+    <h1>GusDrive</h1>
+    <p class="subtitulo">Panel de Administración</p>
+  </div>
+
+  <div id="vistaLogin" class="login-box">
+    <p style="color:#cbd5e1; font-size:14px; margin-top:0;">Ingresa la contraseña de administrador:</p>
+    <input type="password" id="inputClave" placeholder="Contraseña de acceso" onkeydown="if(event.key==='Enter') iniciarSesionAdmin()" />
+    <button type="button" class="btn" id="btnEntrarAdmin" onclick="iniciarSesionAdmin()">Entrar al Panel</button>
+    <p id="errorLogin" style="color:#f87171; font-size:13px; margin-bottom:0;"></p>
+  </div>
+
+  <div id="vistaAdmin" style="display:none;">
+    <div class="resumen-grid">
+      <div class="stat-card">
+        <div class="stat-num" id="statChoferes">0</div>
+        <div class="stat-label">Choferes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statPasajeros">0</div>
+        <div class="stat-label">Pasajeros</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statViajes">0</div>
+        <div class="stat-label">Viajes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statIngresos">$0</div>
+        <div class="stat-label">Movido</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab activa" id="tabChoferes" onclick="cambiarTab('choferes')">🚕 Choferes</div>
+      <div class="tab" id="tabPasajeros" onclick="cambiarTab('pasajeros')">📱 Pasajeros</div>
+      <div class="tab" id="tabViajes" onclick="cambiarTab('viajes')">🗺️ Viajes</div>
+    </div>
+
+    <div class="contenedor">
+      <button type="button" class="btn" style="background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; margin-bottom:14px; box-shadow:none;" onclick="cargarDatos()">🔄 Actualizar Datos</button>
+      <div id="listaChoferes"></div>
+      <div id="listaPasajeros" style="display:none;"></div>
+      <div id="listaViajes" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div id="modalQr" class="modal" onclick="this.style.display='none'">
+    <img id="imgModal" src="" alt="QR Estatal" />
+    <p style="color:#cbd5e1; font-size:14px; margin-top:12px;">Toca en cualquier parte para cerrar</p>
+  </div>
+
+  <div id="modalChat" class="modal" onclick="if(event.target===this) this.style.display='none'">
+    <div class="caja-modal-chat">
+      <div style="font-weight:bold; color:#38bdf8; font-size:16px;" id="tituloChatModal">💬 Historial de Conversación</div>
+      <div class="lista-chat-modal" id="contenidoChatModal"></div>
+      <button type="button" class="btn" onclick="document.getElementById('modalChat').style.display='none'">Cerrar Chat</button>
+    </div>
+  </div>
+
+  <script>
+    let claveGuardada = '';
+    let viajesMap = {};
+
+    function iniciarSesionAdmin() {
+      const input = document.getElementById('inputClave');
+      claveGuardada = input ? input.value.trim() : '';
+      if (!claveGuardada) {
+        document.getElementById('errorLogin').innerText = 'Escribe la contraseña de acceso.';
+        return;
+      }
+      cargarDatos();
+    }
+
+    async function cargarDatos() {
+      const btn = document.getElementById('btnEntrarAdmin');
+      const errEl = document.getElementById('errorLogin');
+      if (btn) {
+        btn.innerText = 'Verificando...';
+        btn.disabled = true;
+      }
+      if (errEl) errEl.innerText = '';
+
+      try {
+        const res = await fetch('/api/admin/resumen?clave=' + encodeURIComponent(claveGuardada));
+        if (!res.ok) {
+          let msg = 'Contraseña incorrecta (' + res.status + ')';
+          try {
+            const errJson = await res.json();
+            if (errJson.error) msg = errJson.error;
+          } catch (_) {}
+          if (errEl) errEl.innerText = msg;
+          if (btn) {
+            btn.innerText = 'Entrar al Panel';
+            btn.disabled = false;
+          }
+          return;
+        }
+        const data = await res.json();
+        document.getElementById('vistaLogin').style.display = 'none';
+        document.getElementById('vistaAdmin').style.display = 'block';
+        renderizarTodo(data.choferes || [], data.viajes || [], data.pasajeros || []);
+      } catch (e) {
+        if (errEl) errEl.innerText = 'Error de conexión con el servidor.';
+      }
+
+      if (btn) {
+        btn.innerText = 'Entrar al Panel';
+        btn.disabled = false;
+      }
+    }
+
+    function calcularAntiguedadTexto(fechaIso) {
+      if (!fechaIso) return 'Fecha de alta no registrada';
+      const fecha = new Date(fechaIso);
+      if (isNaN(fecha.getTime())) return 'Fecha de alta no registrada';
+
+      const fechaStr = fecha.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+      const diffMs = Date.now() - fecha.getTime();
+      const dias = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+
+      let textoDias = '';
+      if (dias === 0) textoDias = 'Hoy';
+      else if (dias === 1) textoDias = '1 día de antigüedad';
+      else if (dias < 30) textoDias = dias + ' días de antigüedad';
+      else {
+        const meses = Math.floor(dias / 30);
+        textoDias = meses === 1 ? '1 mes de antigüedad' : meses + ' meses de antigüedad';
+      }
+
+      return '📅 Alta: ' + fechaStr + ' (' + textoDias + ')';
+    }
+
+    function escaparTexto(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderizarTodo(choferes, viajes, pasajeros) {
+      document.getElementById('statChoferes').innerText = choferes.length;
+      document.getElementById('statPasajeros').innerText = pasajeros.length;
+      document.getElementById('statViajes').innerText = viajes.length;
+
+      const totalDinero = viajes
+        .filter(v => v.estado === 'FINALIZADO')
+        .reduce((sum, v) => sum + (Number(v.oferta) || 0), 0);
+      document.getElementById('statIngresos').innerText = '$' + totalDinero;
+
+      // 1. RENDER CHOFERES
+      const contChoferes = document.getElementById('listaChoferes');
+      contChoferes.innerHTML = choferes.length === 0
+        ? '<p style="text-align:center; color:#94a3b8;">Aún no hay choferes registrados.</p>'
+        : choferes.map(c => {
+            const idObj = escaparTexto(c.idChofer || c._id);
+            let badgeEstado = '';
+            let botonAccion = '';
+
+            if (!c.aprobado) {
+              badgeEstado = '<span class="badge-estado badge-pendiente">⏳ Pendiente</span>';
+              botonAccion = '<button type="button" class="btn-aprobar" onclick="aprobarChofer(\'' + idObj + '\')">✅ Aprobar Solicitud de Chofer</button>';
+            } else if (c.pausado) {
+              badgeEstado = '<span class="badge-estado badge-pausado">⏸️ Pausado (Suscripción)</span>';
+              botonAccion = '<button type="button" class="btn-reactivar" onclick="cambiarPausaChofer(\'' + idObj + '\', false)">▶️ Reactivar Suscripción Semanal</button>';
+            } else {
+              badgeEstado = '<span class="badge-estado badge-aprobado">✅ Activo</span>';
+              botonAccion = '<button type="button" class="btn-pausar" onclick="cambiarPausaChofer(\'' + idObj + '\', true)">⏸️ Pausar por Suscripción</button>';
+            }
+
+            const imgHtml = c.qrImagen
+              ? '<img class="qr-thumb" src="' + c.qrImagen + '" onclick="verQr(this.src)" title="Ver QR en grande" />'
+              : '<div style="font-size:12px; color:#64748b;">Sin QR</div>';
+
+            const antiguedadHtml = calcularAntiguedadTexto(c.fechaRegistro);
+
+            return '<div class="item-card">' +
+              '<button type="button" class="btn-eliminar" onclick="eliminarChofer(\'' + idObj + '\')" title="Eliminar chofer">✕</button>' +
+              '<div class="chofer-flex">' +
+                '<div>' +
+                  '<div style="font-size:17px; font-weight:bold; color:#fff; margin-bottom:4px;">' + escaparTexto(c.choferNombre || 'Sin nombre') + ' ' + badgeEstado + '</div>' +
+                  '<div style="font-size:14px; color:#cbd5e1; margin:4px 0;">🚘 ' + escaparTexto(c.auto || '') + ' • <b>' + escaparTexto(c.placas || '') + '</b></div>' +
+                  '<div style="font-size:13px; color:#94a3b8;">📱 Tel: ' + escaparTexto(c.telefono || 'N/A') + '</div>' +
+                  '<div class="antiguedad-tag">' + antiguedadHtml + '</div>' +
+                '</div>' +
+                imgHtml +
+              '</div>' +
+              botonAccion +
+            '</div>';
+          }).join('');
+
+      // 2. RENDER PASAJEROS
+      const contPasajeros = document.getElementById('listaPasajeros');
+      contPasajeros.innerHTML = pasajeros.length === 0
+        ? '<p style="text-align:center; color:#94a3b8;">Aún no hay pasajeros registrados.</p>'
+        : pasajeros.map(p => {
+            const esTg = p.canal === 'telegram';
+            const badgeCanal = esTg
+              ? '<span class="badge-estado badge-canal-tg">✈️ Telegram</span>'
+              : '<span class="badge-estado badge-canal-wa">💬 WhatsApp</span>';
+
+            const fechaUltimo = p.ultimoContacto
+              ? new Date(p.ultimoContacto).toLocaleString('es-MX')
+              : 'Reciente';
+
+            const telLimpio = escaparTexto(p.telefonoOId || p.idPasajero);
+            const linkDirecto = esTg
+              ? ''
+              : ' • <a href="https://wa.me/' + telLimpio + '" target="_blank" style="color:#38bdf8; text-decoration:none;">Abrir WhatsApp ↗</a>';
+
+            return '<div class="item-card sin-eliminar">' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                '<span style="font-size:16px; font-weight:bold; color:#fff;">' + escaparTexto(p.nombre || 'Usuario') + ' ' + badgeCanal + '</span>' +
+                '<span style="font-size:13px; font-weight:bold; color:#38bdf8;">' + (p.totalSolicitudes || 0) + ' viajes</span>' +
+              '</div>' +
+              '<div style="font-size:14px; color:#cbd5e1; margin:4px 0;">📱 ID / Teléfono: <b>' + telLimpio + '</b>' + linkDirecto + '</div>' +
+              '<div style="font-size:12px; color:#64748b;">Última actividad: ' + fechaUltimo + '</div>' +
+            '</div>';
+          }).join('');
+
+      // 3. RENDER VIAJES
+      viajesMap = {};
+      const contViajes = document.getElementById('listaViajes');
+      contViajes.innerHTML = viajes.length === 0
+        ? '<p style="text-align:center; color:#94a3b8;">Aún no hay viajes registrados.</p>'
+        : viajes.map(v => {
+            const idV = escaparTexto(v.idViaje || v._id);
+            viajesMap[idV] = v;
+            const fecha = new Date(v.fechaSolicitud).toLocaleString('es-MX');
+            const textoTarifa = v.modalidad === 'TAXIMETRO'
+              ? '📟 Taxímetro'
+              : '$' + (v.oferta || 0) + ' MXN';
+
+            const tieneMensajes = Array.isArray(v.mensajes) && v.mensajes.length > 0;
+            const botonChat = tieneMensajes
+              ? '<button type="button" class="btn-ver-chat" onclick="verChatViaje(\'' + idV + '\')">💬 Ver conversación (' + v.mensajes.length + ' mensajes)</button>'
+              : '';
+
+            return '<div class="item-card">' +
+              '<button type="button" class="btn-eliminar" onclick="eliminarViaje(\'' + idV + '\')" title="Eliminar viaje">✕</button>' +
+              '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+                '<span style="font-weight:bold; color:#38bdf8; font-size:18px;">' + textoTarifa + '</span>' +
+                '<span class="badge-estado st-' + escaparTexto(v.estado) + '">' + escaparTexto(v.estado) + '</span>' +
+              '</div>' +
+              '<div style="font-size:14px; color:#cbd5e1; margin:6px 0;">' +
+                '📱 Pasajero: <b>' + escaparTexto(v.pasajeroTelefono) + '</b> (' + escaparTexto(v.pasajeroNombre || 'Usuario') + ') • ' + escaparTexto(v.distanciaKm || '?') + ' km' +
+              '</div>' +
+              '<div style="font-size:13px; color:#94a3b8;">' +
+                '🚕 Chofer: ' + escaparTexto(v.choferNombre || 'Sin asignar') + ' (' + escaparTexto(v.placas || '---') + ')' +
+              '</div>' +
+              botonChat +
+              '<div style="font-size:11px; color:#64748b; margin-top:6px;">' + idV + ' • ' + fecha + '</div>' +
+            '</div>';
+          }).join('');
+    }
+
+    function verChatViaje(idViaje) {
+      const viaje = viajesMap[idViaje];
+      if (!viaje || !viaje.mensajes) return;
+
+      document.getElementById('tituloChatModal').innerText = '💬 Chat del viaje ' + idViaje;
+      const cont = document.getElementById('contenidoChatModal');
+      cont.innerHTML = viaje.mensajes.map(m => {
+        const clase = m.remitente === 'chofer' ? 'burbuja-admin b-chofer' : 'burbuja-admin b-pasajero';
+        const quien = m.remitente === 'chofer' ? '🚕 Chofer' : '📱 Pasajero';
+        return '<div class="' + clase + '">' +
+          '<div style="font-size:10px; opacity:0.8; margin-bottom:2px;">' + quien + ' • ' + escaparTexto(m.hora || '') + '</div>' +
+          '<div>' + escaparTexto(m.texto) + '</div>' +
+        '</div>';
+      }).join('');
+
+      document.getElementById('modalChat').style.display = 'flex';
+    }
+
+    async function aprobarChofer(id) {
+      if (!confirm('¿Autorizar a este conductor para que pueda recibir viajes?')) return;
+      try {
+        const res = await fetch('/api/admin/choferes/aprobar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo aprobar el chofer');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    async function cambiarPausaChofer(id, pausar) {
+      const textoConfirm = pausar
+        ? '¿Pausar la cuenta de este conductor por falta de suscripción semanal?'
+        : '¿Reactivar la suscripción semanal de este conductor?';
+      if (!confirm(textoConfirm)) return;
+
+      try {
+        const res = await fetch('/api/admin/choferes/pausar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, pausado: pausar, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo actualizar el estado');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    async function eliminarChofer(id) {
+      if (!confirm('¿Seguro que deseas eliminar este conductor de la base de datos?')) return;
+      try {
+        const res = await fetch('/api/admin/choferes/eliminar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo eliminar');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    async function eliminarViaje(id) {
+      if (!confirm('¿Seguro que deseas borrar este registro de viaje?')) return;
+      try {
+        const res = await fetch('/api/admin/viajes/eliminar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo eliminar');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    function cambiarTab(cual) {
+      document.getElementById('tabChoferes').className = cual === 'choferes' ? 'tab activa' : 'tab';
+      document.getElementById('tabPasajeros').className = cual === 'pasajeros' ? 'tab activa' : 'tab';
+      document.getElementById('tabViajes').className = cual === 'viajes' ? 'tab activa' : 'tab';
+      document.getElementById('listaChoferes').style.display = cual === 'choferes' ? 'block' : 'none';
+      document.getElementById('listaPasajeros').style.display = cual === 'pasajeros' ? 'block' : 'none';
+      document.getElementById('listaViajes').style.display = cual === 'viajes' ? 'block' : 'none';
+    }
+
+    function verQr(src) {
+      document.getElementById('imgModal').src = src;
+      document.getElementById('modalQr').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
