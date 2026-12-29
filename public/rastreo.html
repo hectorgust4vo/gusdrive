@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Rastreo en Vivo</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="stylesheet" href="/leaflet/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; background: #0f172a; color: #fff; }
+    .top-bar { background: #1e293b; padding: 10px 16px; display: flex; align-items: center; justify-content: center; gap: 10px; border-bottom: 1px solid #334155; z-index: 1000; }
+    .top-logo { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35); }
+    .top-logo img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.08); }
+    .top-title { color: #38bdf8; font-size: 20px; font-weight: bold; margin: 0; }
+    #mapa { flex: 1; width: 100%; background: #0f172a; }
+    .panel-info { background: #1e293b; padding: 16px; border-top: 2px solid #38bdf8; border-radius: 18px 18px 0 0; z-index: 1000; box-shadow: 0 -8px 24px rgba(0,0,0,0.4); }
+    .titulo { font-size: 17px; font-weight: bold; color: #38bdf8; margin-bottom: 10px; }
+    .chofer-row { display: flex; align-items: center; gap: 12px; }
+    .foto-chofer { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid #38bdf8; flex-shrink: 0; background: #0f172a; }
+    .detalle { font-size: 14px; color: #e2e8f0; margin: 2px 0; }
+    .tarifa-tag { font-size: 13px; color: #10b981; font-weight: bold; margin: 4px 0; }
+    .placas { display: inline-block; background: #0f172a; border: 1px solid #334155; padding: 3px 9px; border-radius: 6px; font-weight: bold; color: #38bdf8; font-size: 13px; margin-top: 4px; }
+    .icono-emoji { font-size: 28px; text-align: center; line-height: 30px; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="top-logo"><img src="/logo.png" alt="Logo GusDrive"></div>
+    <h1 class="top-title">GusDrive</h1>
+  </div>
+
+  <div id="mapa"></div>
+
+  <div class="panel-info">
+    <div class="titulo" id="estadoViaje">🚕 Tu conductor va en camino</div>
+    <div class="chofer-row">
+      <img id="fotoChofer" class="foto-chofer" src="/logo.png" alt="Conductor" />
+      <div>
+        <div class="detalle" id="infoChofer">Cargando datos del conductor...</div>
+        <div class="tarifa-tag" id="infoTarifa"></div>
+        <div class="placas" id="infoPlacas">---</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/leaflet/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    let socket = null;
+    try {
+      if (typeof io !== 'undefined') socket = io();
+    } catch (e) {}
+
+    const partesUrl = window.location.pathname.split('/');
+    const idViaje = partesUrl[partesUrl.length - 1];
+
+    const mapa = L.map('mapa').setView([24.0226, -104.6828], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(mapa);
+
+    const iconoAuto = L.divIcon({ className: 'icono-emoji', html: '🚕', iconSize: [30, 30], iconAnchor: [15, 15] });
+    const iconoPasajero = L.divIcon({ className: 'icono-emoji', html: '📍', iconSize: [30, 30], iconAnchor: [15, 30] });
+    const iconoDestino = L.divIcon({ className: 'icono-emoji', html: '🏁', iconSize: [30, 30], iconAnchor: [15, 30] });
+
+    let marcadorAuto = null;
+    let marcadorPasajero = null;
+    let marcadorDestino = null;
+    let lineaRuta = null;
+    let puntoOrigen = null;
+    let puntoDestino = null;
+    let estadoActual = 'EN_CAMINO';
+
+    async function trazarRuta(puntoA, puntoB, colorLinea) {
+      if (!puntoA || !puntoB) return;
+      try {
+        const url = 'https://router.project-osrm.org/route/v1/driving/' +
+          puntoA.lng + ',' + puntoA.lat + ';' + puntoB.lng + ',' + puntoB.lat +
+          '?overview=full&geometries=geojson';
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.routes && data.routes.length > 0) {
+          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          if (lineaRuta) mapa.removeLayer(lineaRuta);
+          lineaRuta = L.polyline(coords, { color: colorLinea, weight: 5, opacity: 0.85 }).addTo(mapa);
+        }
+      } catch (e) {}
+    }
+
+    function aplicarEstadoVisual(estado) {
+      estadoActual = estado;
+      const titulo = document.getElementById('estadoViaje');
+      if (estado === 'EN_CURSO') {
+        titulo.innerText = '🚀 Viaje en curso hacia tu destino';
+        titulo.style.color = '#10b981';
+        if (puntoOrigen && puntoDestino) trazarRuta(puntoOrigen, puntoDestino, '#10b981');
+      } else if (estado === 'FINALIZADO') {
+        titulo.innerText = '🏁 Has llegado a tu destino';
+        titulo.style.color = '#94a3b8';
+      } else if (estado === 'CANCELADO') {
+        titulo.innerText = '❌ Viaje cancelado';
+        titulo.style.color = '#f87171';
+      }
+    }
+
+    fetch('/api/viaje/' + idViaje)
+      .then(res => res.json())
+      .then(data => {
+        if (data.error) {
+          document.getElementById('estadoViaje').innerText = '⚠️ Este viaje ya finalizó o no existe';
+          return;
+        }
+        document.getElementById('infoChofer').innerHTML = '<b>' + (data.choferNombre || 'Conductor') + '</b> • ' + (data.auto || '');
+        document.getElementById('infoPlacas').innerText = 'Placas: ' + (data.placas || '---');
+
+        const fotoEl = document.getElementById('fotoChofer');
+        if (fotoEl && data.fotoChofer && String(data.fotoChofer).startsWith('data:image')) {
+          fotoEl.src = data.fotoChofer;
+        } else if (data.idChofer) {
+          fetch('/api/choferes/' + encodeURIComponent(data.idChofer))
+            .then(r => r.ok ? r.json() : null)
+            .then(ch => {
+              if (ch && ch.fotoChofer && String(ch.fotoChofer).startsWith('data:image')) {
+                fotoEl.src = ch.fotoChofer;
+              }
+            })
+            .catch(() => {});
+        }
+
+        const tarifaEl = document.getElementById('infoTarifa');
+        if (data.modalidad === 'TAXIMETRO') {
+          tarifaEl.style.color = '#fbbf24';
+          tarifaEl.innerText = '📟 Tarifa: Taxímetro oficial';
+        } else if (data.oferta) {
+          tarifaEl.innerText = '💵 Tarifa acordada: $' + data.oferta + ' MXN';
+        }
+
+        aplicarEstadoVisual(data.estado);
+
+        if (data.origen) {
+          puntoOrigen = data.origen;
+          const posPasajero = [data.origen.lat, data.origen.lng];
+          marcadorPasajero = L.marker(posPasajero, { icon: iconoPasajero })
+            .addTo(mapa)
+            .bindPopup('Punto de recogida')
+            .openPopup();
+          mapa.setView(posPasajero, 15);
+        }
+
+        if (data.destino) {
+          puntoDestino = data.destino;
+          marcadorDestino = L.marker([data.destino.lat, data.destino.lng], { icon: iconoDestino })
+            .addTo(mapa)
+            .bindPopup('Destino');
+        }
+
+        if (puntoOrigen && puntoDestino && data.estado === 'EN_CURSO') {
+          trazarRuta(puntoOrigen, puntoDestino, '#10b981');
+        }
+      });
+
+    if (socket) {
+      socket.emit('unirse_rastreo', idViaje);
+
+      socket.on('ubicacion_auto_en_vivo', (coords) => {
+        const posAuto = [coords.lat, coords.lng];
+        if (!marcadorAuto) {
+          marcadorAuto = L.marker(posAuto, { icon: iconoAuto }).addTo(mapa);
+        } else {
+          marcadorAuto.setLatLng(posAuto);
+        }
+
+        if (estadoActual === 'EN_CAMINO' && puntoOrigen) {
+          trazarRuta(coords, puntoOrigen, '#38bdf8');
+          const grupo = L.featureGroup([marcadorPasajero, marcadorAuto]);
+          mapa.fitBounds(grupo.getBounds().pad(0.3));
+        } else if (estadoActual === 'EN_CURSO' && puntoDestino) {
+          trazarRuta(coords, puntoDestino, '#10b981');
+          const grupo = L.featureGroup([marcadorDestino, marcadorAuto]);
+          mapa.fitBounds(grupo.getBounds().pad(0.3));
+        } else {
+          mapa.panTo(posAuto);
+        }
+      });
+
+      socket.on('estado_viaje_actualizado', (data) => {
+        aplicarEstadoVisual(data.estado);
+      });
+    }
+  </script>
+</body>
+</html>
