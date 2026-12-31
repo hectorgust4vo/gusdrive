@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GusDrive — Panel del Conductor</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script>
+    if (!localStorage.getItem('gus_chofer_id')) {
+      window.location.replace('/chofer.html');
+    }
+  </script>
+  <style>
+    *{box-sizing:border-box;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
+    body{margin:0;background:#0f172a;color:#f8fafc;min-height:100vh;display:flex;flex-direction:column}
+    .container{max-width:680px;width:100%;margin:0 auto;padding:16px;flex:1;display:flex;flex-direction:column}
+    .card{background:#1e293b;border:1px solid rgba(148,163,184,.18);border-radius:18px;padding:18px;box-shadow:0 12px 28px rgba(0,0,0,.4);margin-bottom:14px}
+    input,button{width:100%;padding:13px 15px;border-radius:12px;border:1px solid #334155;font-size:15px;margin-bottom:10px}
+    input{background:#0f172a;color:#f8fafc}
+    button{border:none;font-weight:700;cursor:pointer}
+    .btn-primary{background:#0ea5e9;color:#fff}
+    .btn-green{background:#22c55e;color:#fff}
+    .btn-red{background:#ef4444;color:#fff}
+    .btn-amber{background:#f59e0b;color:#fff}
+    .btn-ghost{background:#334155;color:#f8fafc}
+    .hidden{display:none!important}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#1e293b;border:1px solid rgba(148,163,184,.18);padding:12px 16px;border-radius:18px;margin-bottom:14px}
+    .avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #38bdf8;background:#334155}
+    #map{height:360px;width:100%;border-radius:18px;margin-bottom:14px;z-index:1;border:1px solid #334155}
+    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-top:4px}
+    .badge-ok{background:#14532d;color:#86efac}
+    .badge-pause{background:#7f1d1d;color:#fca5a5}
+    .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
+    .modal{background:#1e293b;border:1px solid #334155;border-radius:20px;padding:22px;max-width:440px;width:100%;max-height:90vh;overflow-y:auto}
+    .plan-btn{display:flex;justify-content:space-between;align-items:center;background:#0f172a;border:1px solid #334155;color:#f8fafc;padding:13px 16px;border-radius:12px;margin-bottom:10px;text-align:left}
+    .plan-btn strong{color:#38bdf8;font-size:16px}
+    .chat-box{max-height:160px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;margin:8px 0;font-size:14px}
+    footer{text-align:center;font-size:12px;color:#94a3b8;padding:12px 0 6px;margin-top:auto}
+    footer a{color:#7dd3fc;text-decoration:none;margin:0 8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="bannerPago" class="card hidden" style="background:#14532d;color:#dcfce7;text-align:center;padding:14px"></div>
+
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <img id="chFoto" class="avatar" src="/logo.png" alt="Chofer" />
+        <div>
+          <div id="chNombre" style="font-weight:700;font-size:16px">Cargando...</div>
+          <div id="chUnidad" style="font-size:13px;color:#94a3b8">Unidad</div>
+          <span id="chEstadoBadge" class="badge badge-pause">Verificando...</span>
+        </div>
+      </div>
+      <button class="btn-ghost" style="width:auto;padding:9px 14px;margin:0;font-size:13px" onclick="cerrarSesion()">Salir</button>
+    </div>
+
+    <div id="alertaSuscripcion" class="card hidden" style="border:1px solid #f59e0b;text-align:center">
+      <div style="font-weight:700;color:#fbbf24;margin-bottom:6px">⚠️ Cuenta pausada o pendiente de suscripción</div>
+      <div style="font-size:14px;color:#cbd5e1;margin-bottom:12px">Activa tu suscripción con tarjeta para recibir viajes al instante.</div>
+      <button class="btn-amber" onclick="abrirModalPlanes()">💳 Activar Suscripción</button>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-bottom:14px">
+      <button id="btnToggleDisp" class="btn-green" style="margin:0" onclick="toggleDisponible()">🟢 Conectarme</button>
+      <button class="btn-ghost" style="margin:0;width:auto;padding:0 16px" onclick="abrirModalPlanes()">💳 Suscripción</button>
+    </div>
+
+    <div id="map"></div>
+    <div id="zonaSolicitudes"></div>
+
+    <div id="zonaViajeActivo" class="card hidden">
+      <div style="font-weight:700;color:#38bdf8;margin-bottom:8px;font-size:16px">🚕 Viaje en Curso</div>
+      <div id="infoViajeActivo" style="font-size:14px;line-height:1.55;margin-bottom:10px"></div>
+      <div class="chat-box" id="chatMensajes"></div>
+      <div style="display:flex;gap:8px">
+        <input id="chatInput" placeholder="Mensaje al pasajero..." style="margin:0" />
+        <button class="btn-primary" style="width:auto;margin:0;padding:0 16px" onclick="enviarChat()">Enviar</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <button class="btn-amber" style="margin:0" onclick="cambiarEstadoViaje('iniciar_viaje')">▶️ Pasajero a bordo</button>
+        <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Finalizar viaje</button>
+      </div>
+    </div>
+
+    <div id="modalPlanes" class="modal-bg hidden">
+      <div class="modal">
+        <h3 style="margin:0 0 6px;color:#38bdf8;font-size:20px">💳 Planes de Suscripción</h3>
+        <p style="margin:0 0 14px;font-size:14px;color:#94a3b8">Elige tu plan y paga de forma segura con tarjeta en Stripe:</p>
+        <button class="plan-btn" onclick="pagarPlan('semanal')"><span>Suscripción Semanal</span><strong>$249 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('quincenal')"><span>Suscripción Quincenal</span><strong>$449 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('mensual')"><span>Suscripción Mensual</span><strong>$849 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('bimestral')"><span>Suscripción Bimestral</span><strong>$1,449 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('trimestral')"><span>Suscripción 3 Meses</span><strong>$2,449 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('semestral')"><span>Suscripción 6 Meses</span><strong>$4,449 MXN</strong></button>
+        <button class="plan-btn" onclick="pagarPlan('anual')"><span>Suscripción Anual</span><strong>$7,490 MXN</strong></button>
+        <button class="btn-ghost" style="margin-top:8px" onclick="cerrarModalPlanes()">Cerrar</button>
+      </div>
+    </div>
+
+    <footer>
+      <div style="margin-bottom:6px">
+        <a href="/terminos.html">Condiciones de Uso</a> •
+        <a href="/privacidad.html">Aviso de Privacidad</a>
+      </div>
+      <div>© 2026 GusDrive • Durango</div>
+    </footer>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let choferActual = null;
+    let disponible = false;
+    let map = null;
+    let marcadorYo = null;
+    let miLat = 25.5428, miLng = -103.5245;
+    let viajeActivo = null;
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('pago') === 'exitoso') {
+      const b = document.getElementById('bannerPago');
+      b.textContent = '✅ ¡Pago recibido! Tu suscripción se ha activado correctamente.';
+      b.classList.remove('hidden');
+    }
+
+    function actualizarBadgeEstado(ch) {
+      const badge = document.getElementById('chEstadoBadge');
+      const alerta = document.getElementById('alertaSuscripcion');
+      if (ch.aprobado && !ch.pausado) {
+        badge.textContent = '✅ Activo / Al corriente';
+        badge.className = 'badge badge-ok';
+        alerta.classList.add('hidden');
+      } else {
+        badge.textContent = '⏸️ Pausado / Pendiente';
+        badge.className = 'badge badge-pause';
+        alerta.classList.remove('hidden');
+      }
+    }
+
+    function iniciarMapa() {
+      if (map) { map.invalidateSize(); return; }
+      map = L.map('map').setView([miLat, miLng], 14);
+      const urlOsm = 'https://' + 'tile.' + 'openstreetmap' + '.org/{z}/{x}/{y}.png';
+      L.tileLayer(urlOsm, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+      marcadorYo = L.marker([miLat, miLng]).addTo(map).bindPopup('Mi Taxi');
+
+      if (navigator.geolocation) {
+        navigator.geolocation.watchPosition((pos) => {
+          miLat = pos.coords.latitude;
+          miLng = pos.coords.longitude;
+          marcadorYo.setLatLng([miLat, miLng]);
+          map.panTo([miLat, miLng]);
+          if (disponible && choferActual) {
+            socket.emit('actualizar_ubicacion_chofer', {
+              idChofer: choferActual.idChofer,
+              lat: miLat,
+              lng: miLng,
+              idViaje: viajeActivo ? viajeActivo.idViaje : null
+            });
+          }
+        }, () => {}, { enableHighAccuracy: true });
+      }
+    }
+
+    function toggleDisponible() {
+      if (!choferActual || !choferActual.aprobado || choferActual.pausado) {
+        return abrirModalPlanes();
+      }
+      disponible = !disponible;
+      const btn = document.getElementById('btnToggleDisp');
+      btn.textContent = disponible ? '🔴 Desconectarme' : '🟢 Conectarme';
+      btn.className = disponible ? 'btn-red' : 'btn-green';
+      socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
+    }
+
+    function abrirModalPlanes() { document.getElementById('modalPlanes').classList.remove('hidden'); }
+    function cerrarModalPlanes() { document.getElementById('modalPlanes').classList.add('hidden'); }
+
+    async function pagarPlan(plan) {
+      if (!choferActual) return;
+      try {
+        const res = await fetch('/api/stripe/crear-sesion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idChofer: choferActual.idChofer, plan })
+        });
+        const data = await res.json();
+        if (data.url) window.location.href = data.url;
+        else alert(data.error || 'No se pudo iniciar el pago');
+      } catch (e) { alert('Error conectando con Stripe'); }
+    }
+
+    function cerrarSesion() {
+      localStorage.removeItem('gus_chofer_id');
+      window.location.replace('/chofer.html');
+    }
+
+    socket.on('estado_chofer_actualizado', (data) => {
+      if (choferActual && data.idChofer === choferActual.idChofer) {
+        choferActual.aprobado = data.aprobado;
+        choferActual.pausado = !data.aprobado;
+        actualizarBadgeEstado(choferActual);
+      }
+    });
+
+    socket.on('nueva_solicitud_viaje', (of) => {
+      if (!disponible || viajeActivo) return;
+      const cont = document.getElementById('zonaSolicitudes');
+      if (document.getElementById('sol-' + of.idViaje)) return;
+      const div = document.createElement('div');
+      div.id = 'sol-' + of.idViaje;
+      div.className = 'card';
+      div.style.border = '1px solid #38bdf8';
+      const tarifaTxt = of.tarifaAcordada > 0 ? `$${of.tarifaAcordada} MXN (${of.tipoTarifa})` : 'Con Taxímetro';
+      div.innerHTML = [
+        '<div style="font-weight:700;color:#38bdf8;margin-bottom:6px">🚕 Nueva Solicitud de Viaje</div>',
+        '<div style="font-size:15px;margin-bottom:10px">',
+        '👤 <strong>Pasajero:</strong> ' + of.pasajeroNombre + '<br>',
+        '📏 <strong>Distancia:</strong> ' + of.distanciaKm + ' km<br>',
+        '💰 <strong>Tarifa:</strong> ' + tarifaTxt + '</div>',
+        '<button class="btn-green" onclick="aceptarViaje(\'' + of.idViaje + '\')">✅ Aceptar Viaje</button>',
+        '<div style="display:flex;gap:8px">',
+        '<input id="contra-' + of.idViaje + '" type="number" placeholder="Contraoferta $" style="margin:0" />',
+        '<button class="btn-amber" style="width:auto;margin:0;padding:0 16px" onclick="contraofertar(\'' + of.idViaje + '\')">Enviar</button>',
+        '</div>'
+      ].join('');
+      cont.prepend(div);
+    });
+
+    function aceptarViaje(idViaje) {
+      socket.emit('aceptar_viaje', { idViaje, idChofer: choferActual.idChofer });
+    }
+
+    function contraofertar(idViaje) {
+      const val = document.getElementById('contra-' + idViaje).value;
+      if (!val) return;
+      socket.emit('enviar_contraoferta', { idViaje, idChofer: choferActual.idChofer, nuevoMonto: Number(val) });
+      alert('Contraoferta enviada al pasajero');
+    }
+
+    socket.on('viaje_tomado', (data) => {
+      const el = document.getElementById('sol-' + data.idViaje);
+      if (el) el.remove();
+      if (choferActual && data.idChofer === choferActual.idChofer) {
+        viajeActivo = data.viaje;
+        socket.emit('unirse_viaje', viajeActivo.idViaje);
+        document.getElementById('zonaViajeActivo').classList.remove('hidden');
+        document.getElementById('infoViajeActivo').innerHTML = [
+          '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
+          '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
+          '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
+        ].join('');
+      }
+    });
+
+    function enviarChat() {
+      const inp = document.getElementById('chatInput');
+      const texto = inp.value.trim();
+      if (!texto || !viajeActivo) return;
+      socket.emit('mensaje_chat_chofer', { idViaje: viajeActivo.idViaje, texto });
+      inp.value = '';
+    }
+
+    socket.on('nuevo_mensaje_chat', (msg) => {
+      if (!viajeActivo || msg.idViaje !== viajeActivo.idViaje) return;
+      const box = document.getElementById('chatMensajes');
+      box.innerHTML += '<div><strong>' + (msg.remitente === 'chofer' ? 'Tú' : 'Pasajero') + ':</strong> ' + msg.texto + '</div>';
+      box.scrollTop = box.scrollHeight;
+    });
+
+    function cambiarEstadoViaje(evento) {
+      if (!viajeActivo) return;
+      socket.emit(evento, { idViaje: viajeActivo.idViaje });
+      if (evento === 'finalizar_viaje') {
+        viajeActivo = null;
+        document.getElementById('zonaViajeActivo').classList.add('hidden');
+        document.getElementById('chatMensajes').innerHTML = '';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const savedId = localStorage.getItem('gus_chofer_id');
+      if (!savedId) return window.location.replace('/chofer.html');
+      try {
+        const res = await fetch('/api/choferes/' + savedId);
+        if (!res.ok) return cerrarSesion();
+        const ch = await res.json();
+        choferActual = ch;
+        document.getElementById('chNombre').textContent = ch.nombre;
+        document.getElementById('chUnidad').textContent = `${ch.vehiculo || ''} • Placas: ${ch.placas || ''}`;
+        if (ch.fotoChofer) document.getElementById('chFoto').src = ch.fotoChofer;
+        actualizarBadgeEstado(ch);
+        iniciarMapa();
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>
