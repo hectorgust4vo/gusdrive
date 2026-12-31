@@ -118,6 +118,9 @@
     let disponible = false;
     let map = null;
     let marcadorYo = null;
+    let markerOrigen = null;
+    let markerDestino = null;
+    let rutaPolyline = null;
     let miLat = 25.5428, miLng = -103.5245;
     let viajeActivo = null;
 
@@ -145,7 +148,7 @@
     function iniciarMapa() {
       if (map) { map.invalidateSize(); return; }
       map = L.map('map').setView([miLat, miLng], 14);
-      const urlOsm = 'https://' + 'tile.' + 'openstreetmap' + '.org/{z}/{x}/{y}.png';
+      const urlOsm = ['https://', 'tile.', 'openstreetmap', '.org/{z}/{x}/{y}.png'].join('');
       L.tileLayer(urlOsm, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       marcadorYo = L.marker([miLat, miLng]).addTo(map).bindPopup('Mi Taxi');
 
@@ -154,7 +157,7 @@
           miLat = pos.coords.latitude;
           miLng = pos.coords.longitude;
           marcadorYo.setLatLng([miLat, miLng]);
-          map.panTo([miLat, miLng]);
+          if (!viajeActivo) map.panTo([miLat, miLng]);
           if (disponible && choferActual) {
             socket.emit('actualizar_ubicacion_chofer', {
               idChofer: choferActual.idChofer,
@@ -251,7 +254,6 @@
         '💰 <strong>Tarifa:</strong> ' + (viajeActivo.tarifaAcordada > 0 ? '$' + viajeActivo.tarifaAcordada + ' MXN' : 'Con Taxímetro')
       ].join('');
 
-
       const box = document.getElementById('chatMensajes');
       box.innerHTML = '';
       (viajeActivo.mensajesChat || []).forEach(m => {
@@ -272,8 +274,29 @@
         bIni.disabled = true;
         bIni.style.opacity = '0.7';
       }
-    }
 
+      if (map && v.origen && v.origen.lat) {
+        if (markerOrigen) map.removeLayer(markerOrigen);
+        if (markerDestino) map.removeLayer(markerDestino);
+        if (rutaPolyline) map.removeLayer(rutaPolyline);
+
+        markerOrigen = L.marker([v.origen.lat, v.origen.lng]).addTo(map).bindPopup('📍 Recoger pasajero').openPopup();
+
+        if (v.destino && v.destino.lat && (v.destino.lat !== v.origen.lat || v.destino.lng !== v.origen.lng)) {
+          markerDestino = L.marker([v.destino.lat, v.destino.lng]).addTo(map).bindPopup('🏁 Destino');
+          const urlRuta = ['https://', 'router.', 'project-osrm', '.org/route/v1/driving/', v.origen.lng, ',', v.origen.lat, ';', v.destino.lng, ',', v.destino.lat, '?overview=full&geometries=geojson'].join('');
+          fetch(urlRuta).then(r => r.json()).then(dataR => {
+            if (dataR.routes && dataR.routes[0]) {
+              const coords = dataR.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+              rutaPolyline = L.polyline(coords, { color: '#38bdf8', weight: 5, opacity: 0.9 }).addTo(map);
+              map.fitBounds(rutaPolyline.getBounds(), { padding: [30, 30] });
+            }
+          }).catch(() => {});
+        } else {
+          map.setView([v.origen.lat, v.origen.lng], 15);
+        }
+      }
+    }
     socket.on('viaje_tomado', (data) => {
       const el = document.getElementById('sol-' + data.idViaje);
       if (el) el.remove();
@@ -323,6 +346,9 @@
       }
       if (evento === 'finalizar_viaje') {
         socket.emit('finalizar_viaje', { idViaje: viajeActivo.idViaje });
+        if (markerOrigen) { map.removeLayer(markerOrigen); markerOrigen = null; }
+        if (markerDestino) { map.removeLayer(markerDestino); markerDestino = null; }
+        if (rutaPolyline) { map.removeLayer(rutaPolyline); rutaPolyline = null; }
         viajeActivo = null;
         document.getElementById('zonaViajeActivo').classList.add('hidden');
         document.getElementById('chatMensajes').innerHTML = '';
