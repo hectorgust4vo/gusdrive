@@ -80,7 +80,7 @@
   <script>
     let choferActual = null;
 
-    function pintarDatosChofer(ch) {
+       function pintarDatosChofer(ch) {
       choferActual = ch;
       document.getElementById('chNombre').textContent = ch.nombre;
       document.getElementById('chUnidad').textContent = `${ch.vehiculo || ''} • Placas: ${ch.placas || ''}`;
@@ -88,13 +88,19 @@
 
       const badge = document.getElementById('chEstadoBadge');
       if (ch.aprobado && !ch.pausado) {
-        badge.textContent = '✅ Activo / Al corriente';
+        let textoVence = '✅ Activo / Al corriente';
+        if (ch.suscripcionActivaHasta) {
+          const f = new Date(ch.suscripcionActivaHasta).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+          textoVence += ` • Vence: ${f}`;
+        }
+        badge.textContent = textoVence;
         badge.className = 'badge badge-ok';
       } else {
         badge.textContent = '⏸️ Pausado / Pendiente';
         badge.className = 'badge badge-pause';
       }
     }
+
 
     async function pagarPlan(plan, btnEl) {
       if (!choferActual) return alert('Cargando datos del conductor, intenta de nuevo.');
