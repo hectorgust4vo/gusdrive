@@ -43,6 +43,7 @@ app.post('/api/choferes/login', async (req, res) => {
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+
 const nipsVerificacionWa = {};
 
 app.post('/api/choferes/solicitar-pin-wa', async (req, res) => {
@@ -119,28 +120,25 @@ app.post('/api/choferes/registro', async (req, res) => {
         fotoLicencia: fotoLicencia || '',
         fotoSeguro: fotoSeguro || '',
         aprobado: false, pausado: true
-
       });
     }
     delete nipsVerificacionWa[telLimpio];
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
-   
+
 app.get('/api/choferes/:idChofer', async (req, res) => {
   try {
     const ch = await Chofer.findOne({ idChofer: req.params.idChofer });
     if (!ch) return res.status(404).json({ error: 'Conductor no encontrado' });
     if (ch.suscripcionActivaHasta && new Date() > new Date(ch.suscripcionActivaHasta) && !ch.pausado) {
       ch.pausado = true;
-      ch.aprobado = false;
       ch.disponible = false;
       await ch.save();
     }
     res.json(ch);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 
 app.get('/api/choferes/:idChofer/viaje-activo', async (req, res) => {
   try {
@@ -234,6 +232,41 @@ async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) 
 
 const sesiones = {};
 const ofertasPendientes = {};
+const controlSpam = {};
+
+function verificarAntiSpam(key, tipo, contenido) {
+  const ahora = Date.now();
+  if (!controlSpam[key]) {
+    controlSpam[key] = { bloqueadoHasta: 0, timestamps: [], ultimoTexto: '', ultimoTextoTime: 0 };
+  }
+  const reg = controlSpam[key];
+
+  // 1) Si está bloqueado temporalmente, ignorar en silencio (costo $0)
+  if (ahora < reg.bloqueadoHasta) return false;
+
+  // 2) Limpiar mensajes viejos (ventana de 10 segundos)
+  reg.timestamps = reg.timestamps.filter(t => ahora - t < 10000);
+  reg.timestamps.push(ahora);
+
+  // Si manda más de 6 mensajes en 10 segundos -> Bloqueo silencioso de 15 minutos
+  if (reg.timestamps.length > 6) {
+    reg.bloqueadoHasta = ahora + 15 * 60 * 1000;
+    console.warn(`🛡️ Anti-Spam: Usuario ${key} silenciado 15 min por ráfaga de mensajes.`);
+    return false;
+  }
+
+  // 3) Si repite exactamente el mismo texto en menos de 12 segundos -> Ignorar en silencio
+  if (tipo === 'texto') {
+    const txtNorm = String(contenido || '').trim().toLowerCase();
+    if (txtNorm === reg.ultimoTexto && (ahora - reg.ultimoTextoTime) < 12000) {
+      return false;
+    }
+    reg.ultimoTexto = txtNorm;
+    reg.ultimoTextoTime = ahora;
+  }
+
+  return true;
+}
 
 function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -260,6 +293,8 @@ async function extraerCoordenadasTexto(texto) {
 }
 async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, contenido) {
   const key = `${plataforma}:${userId}`;
+  if (!verificarAntiSpam(key, tipo, contenido)) return;
+
   await Pasajero.findOneAndUpdate(
     { idPasajero: key },
     { plataforma, nombre: nombreUsuario || 'Pasajero', telefono: plataforma === 'whatsapp' ? userId : '', ultimoAcceso: new Date() },
@@ -455,7 +490,7 @@ io.on('connection', (socket) => {
       const oferta = ofertasPendientes[idViaje];
       if (!oferta) return socket.emit('error_viaje', 'El viaje ya fue tomado por otro conductor.');
       const chofer = await Chofer.findOne({ idChofer });
-      if (!chofer || !chofer.aprobado) return socket.emit('error_viaje', 'Cuenta no aprobada o pausada.');
+      if (!chofer || !chofer.aprobado || chofer.pausado) return socket.emit('error_viaje', 'Cuenta no aprobada o pausada.');
       delete ofertasPendientes[idViaje];
       const pin = String(Math.floor(1000 + Math.random() * 9000));
       const viaje = await Viaje.create({
@@ -499,6 +534,7 @@ io.on('connection', (socket) => {
       );
     } catch (e) { console.error('Error contraoferta:', e.message); }
   });
+
   socket.on('mensaje_chat_chofer', async (data) => {
     try {
       const { idViaje, texto } = data;
@@ -575,5 +611,3 @@ server.listen(PORT, async () => {
     } catch (e) { console.error('⚠️ Error registrando webhook Telegram:', e.message); }
   }
 });
-
-
