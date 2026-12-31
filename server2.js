@@ -110,6 +110,10 @@ app.post('/api/admin/login', (req, res) => {
   return res.status(401).json({ ok: false, error: 'Contraseña incorrecta' });
 });
 
+app.post('/api/login-admin', (req, res) => res.redirect(307, '/api/admin/login'));
+app.post('/api/admin/verificar', (req, res) => res.redirect(307, '/api/admin/login'));
+app.post('/admin/login', (req, res) => res.redirect(307, '/api/admin/login'));
+
 app.get('/api/admin/choferes', async (req, res) => {
   try {
     const lista = await Chofer.find({}).sort({ fechaRegistro: -1 });
