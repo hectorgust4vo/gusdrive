@@ -201,14 +201,17 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
     { upsert: true }
   );
 
-  if (!sesiones[key] || (tipo === 'texto' && /^(hola|inicio|pedir|taxi|menu|cancelar)$/i.test(contenido.trim()))) {
+   if (!sesiones[key] || (tipo === 'texto' && /^(hola|inicio|pedir|taxi|menu|cancelar)$/i.test(contenido.trim()))) {
     sesiones[key] = { paso: 'esperando_origen', plataforma, userId, nombre: nombreUsuario || 'Pasajero' };
+    const urlTerminos = DOMINIO + '/terminos.html';
+    const urlPrivacidad = DOMINIO + '/privacidad.html';
     return enviarMensajeUsuario(plataforma, userId,
-      `¡Hola! Bienvenido a GusDrive 🚕. Conectamos pasajeros con taxis en Durango y La Laguna.\n` +
-      `Al continuar y compartir tu ubicación, aceptas nuestros Términos y Condiciones y Aviso de Privacidad disponibles en: ${DOMINIO}/privacidad.html\n\n` +
-      `📍 Por favor mándame tu *ubicación actual* usando el clip -> Ubicación -> Enviar mi ubicación actual.`
+      `¡Hola! Bienvenido a GusDrive 🚕. Conectamos pasajeros con taxis en Durango, Gomez Palacio y Lerdo.\n` +
+      `Al continuar y compartir tu ubicación, aceptas nuestros Términos y Condiciones disponible en: ${urlTerminos} y nuestro Aviso de Privacidad disponible en: ${urlPrivacidad}\n\n` +
+      `📍 Por favor mándame tu ubicación actual usando el clip -> Ubicación -> Enviar mi ubicación actual.`
     );
   }
+
 
   const sesion = sesiones[key];
 
