@@ -9,6 +9,14 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
     return claveIngresada && validas.includes(String(claveIngresada).trim());
   };
 
+  const verificarPinDev = (req) => {
+    const b = req.body || {};
+    const q = req.query || {};
+    const h = req.headers || {};
+    const pin = b.pin || b.pinDev || b.codigo || q.pin || h['x-dev-pin'] || h['x-pin'] || '';
+    return String(pin).trim() === DEV_PIN;
+  };
+
   const manejarLogin = (req, res) => {
     const { password, clave, pass, token } = req.body || {};
     const ingresada = password || clave || pass || token || '';
@@ -80,23 +88,32 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
   });
 
   router.post('/api/admin/choferes/eliminar', async (req, res) => {
-    const { idChofer, pin } = req.body || {};
-    if (String(pin) !== DEV_PIN) return res.status(403).json({ ok: false, error: 'PIN incorrecto' });
-    await Chofer.deleteOne({ idChofer });
+    if (!verificarPinDev(req)) return res.status(403).json({ ok: false, error: 'PIN de desarrollador incorrecto' });
+    const id = req.body.idChofer || req.body.id;
+    await Chofer.deleteOne({ idChofer: id });
     res.json({ ok: true });
   });
 
   router.post('/api/admin/pasajeros/eliminar', async (req, res) => {
-    const { idPasajero, pin } = req.body || {};
-    if (String(pin) !== DEV_PIN) return res.status(403).json({ ok: false, error: 'PIN incorrecto' });
-    await Pasajero.deleteOne({ idPasajero });
+    if (!verificarPinDev(req)) return res.status(403).json({ ok: false, error: 'PIN de desarrollador incorrecto' });
+    const id = req.body.idPasajero || req.body.id;
+    await Pasajero.deleteOne({ idPasajero: id });
     res.json({ ok: true });
   });
 
   router.post('/api/admin/viajes/eliminar', async (req, res) => {
-    const { idViaje, pin } = req.body || {};
-    if (String(pin) !== DEV_PIN) return res.status(403).json({ ok: false, error: 'PIN incorrecto' });
-    await Viaje.deleteOne({ idViaje });
+    if (!verificarPinDev(req)) return res.status(403).json({ ok: false, error: 'PIN de desarrollador incorrecto' });
+    const id = req.body.idViaje || req.body.id;
+    await Viaje.deleteOne({ idViaje: id });
+    res.json({ ok: true });
+  });
+
+  router.post('/api/admin/eliminar', async (req, res) => {
+    if (!verificarPinDev(req)) return res.status(403).json({ ok: false, error: 'PIN de desarrollador incorrecto' });
+    const { tipo, id } = req.body || {};
+    if (tipo === 'chofer' || tipo === 'choferes') await Chofer.deleteOne({ idChofer: id });
+    if (tipo === 'pasajero' || tipo === 'pasajeros') await Pasajero.deleteOne({ idPasajero: id });
+    if (tipo === 'viaje' || tipo === 'viajes') await Viaje.deleteOne({ idViaje: id });
     res.json({ ok: true });
   });
 
