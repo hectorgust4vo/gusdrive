@@ -267,10 +267,6 @@
               : '<img class="selfie-thumb" src="/logo.png" alt="Sin selfie" />';
 
             const qrSrc = c.fotoQR || c.qrImagen || '';
-            const imgHtml = qrSrc
-              ? '<img class="qr-thumb" src="' + qrSrc + '" onclick="verImagenGrande(this.src)" title="Ver QR en grande" />'
-              : '<div style="font-size:12px; color:#64748b;">Sin QR</div>';
-
             const btnDocHtml = (label, src) => src
               ? '<button type="button" style="background:#0f172a;border:1px solid #38bdf8;color:#7dd3fc;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer" onclick="verImagenGrande(\'' + src + '\')">📄 ' + label + '</button>'
               : '<span style="background:#0f172a;border:1px solid #334155;color:#64748b;padding:6px 10px;border-radius:8px;font-size:12px">Sin ' + label + '</span>';
