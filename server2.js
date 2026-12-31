@@ -46,26 +46,38 @@ app.post('/api/choferes/login', async (req, res) => {
 
 app.post('/api/choferes/registro', async (req, res) => {
   try {
-    const { nombre, telefono, nip, vehiculo, placas, numeroEconomico, fotoChofer, fotoQR } = req.body;
+    const {
+      nombre, telefono, nip, vehiculo, placas,
+      fotoChofer, fotoQR, fotoTarjetaCirculacion, fotoLicencia, fotoSeguro
+    } = req.body;
     const telLimpio = String(telefono || '').replace(/\D/g, '');
     if (!telLimpio || !nombre) return res.status(400).json({ ok: false, error: 'Nombre y teléfono obligatorios' });
     const idChofer = 'CH-' + telLimpio;
     let chofer = await Chofer.findOne({ idChofer });
     if (chofer) {
-      Object.assign(chofer, { nombre, telefono: telLimpio, vehiculo, placas, numeroEconomico });
+      Object.assign(chofer, { nombre, telefono: telLimpio, vehiculo, placas });
       if (nip) chofer.nip = String(nip);
       if (fotoChofer) chofer.fotoChofer = fotoChofer;
       if (fotoQR) chofer.fotoQR = fotoQR;
+      if (fotoTarjetaCirculacion) chofer.fotoTarjetaCirculacion = fotoTarjetaCirculacion;
+      if (fotoLicencia) chofer.fotoLicencia = fotoLicencia;
+      if (fotoSeguro) chofer.fotoSeguro = fotoSeguro;
       await chofer.save();
     } else {
       chofer = await Chofer.create({
-        idChofer, nombre, telefono: telLimpio, nip: String(nip || ''), vehiculo, placas, numeroEconomico,
-        fotoChofer: fotoChofer || '', fotoQR: fotoQR || '', aprobado: false, pausado: false
+        idChofer, nombre, telefono: telLimpio, nip: String(nip || ''), vehiculo, placas,
+        fotoChofer: fotoChofer || '',
+        fotoQR: fotoQR || '',
+        fotoTarjetaCirculacion: fotoTarjetaCirculacion || '',
+        fotoLicencia: fotoLicencia || '',
+        fotoSeguro: fotoSeguro || '',
+        aprobado: false, pausado: false
       });
     }
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+
 
 app.get('/api/choferes/:idChofer', async (req, res) => {
   try {
