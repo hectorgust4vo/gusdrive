@@ -45,10 +45,10 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
       const pasajeros = pasajerosRaw.map(p => {
         const obj = p.toObject();
-        const limpio = String(obj.telefono || obj.idPasajero || '').replace(/^(whatsapp:|telegram:)/i, '');
+        const limpio = String(obj.idPasajero || obj.telefono || '').replace(/^(whatsapp:|telegram:)/i, '').trim();
         const conteo = viajesRaw.filter(v => {
-          const vTel = String(v.pasajeroTelefono || v.contactoVisible || v.pasajeroId || '').replace(/^(whatsapp:|telegram:)/i, '');
-          return vTel === limpio && limpio !== '';
+          const vId = String(v.pasajeroId || v.pasajeroTelefono || '').replace(/^(whatsapp:|telegram:)/i, '').trim();
+          return vId !== '' && vId === limpio;
         }).length;
 
         return {
@@ -58,7 +58,9 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
           contacto: limpio,
           totalViajes: conteo,
           viajes: conteo,
-          viajesRealizados: conteo
+          viajesRealizados: conteo,
+          viajesCount: conteo,
+          cantidadViajes: conteo
         };
       });
 
@@ -149,3 +151,4 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
   return router;
 };
+
