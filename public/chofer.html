@@ -133,25 +133,35 @@
       }
     }
 
-    function comprimirImagenBase64(file, maxAncho = 1000) {
+    function comprimirImagenBase64(file, maxAncho = 800) {
       return new Promise((resolve) => {
         if (!file) return resolve('');
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
             const canvas = document.createElement('canvas');
             let w = img.width, h = img.height;
             if (w > maxAncho) { h = Math.round((h * maxAncho) / w); w = maxAncho; }
             canvas.width = w;
             canvas.height = h;
             canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.78));
-          };
-          img.onerror = () => resolve(e.target.result);
-          img.src = e.target.result;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+            URL.revokeObjectURL(url);
+            resolve(dataUrl);
+          } catch (_) {
+            URL.revokeObjectURL(url);
+            resolve('');
+          }
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => resolve('');
+          r.readAsDataURL(file);
+        };
+        img.src = url;
       });
     }
 
@@ -172,7 +182,7 @@
       } catch (e) { alert('Error de conexión con el servidor'); }
     }
 
-    async function registrarChofer() {
+   async function registrarChofer() {
       const nombre = document.getElementById('regNombre').value.trim();
       const telefono = document.getElementById('regTel').value.trim();
       const nip = document.getElementById('regNip').value.trim();
@@ -194,17 +204,20 @@
 
       const btn = document.getElementById('btnEnviarReg');
       btn.disabled = true;
-      btn.textContent = 'Subiendo documentos...';
 
       try {
-        const [fotoChofer, fotoTarjetaCirculacion, fotoLicencia, fotoSeguro, fotoQR] = await Promise.all([
-          comprimirImagenBase64(fSelfie, 800),
-          comprimirImagenBase64(fTarjeta, 1100),
-          comprimirImagenBase64(fLicencia, 1100),
-          comprimirImagenBase64(fSeguro, 1100),
-          comprimirImagenBase64(fQR, 800)
-        ]);
+        btn.textContent = 'Optimizando fotos (1/5)...';
+        const fotoChofer = await comprimirImagenBase64(fSelfie, 650);
+        btn.textContent = 'Optimizando fotos (2/5)...';
+        const fotoTarjetaCirculacion = await comprimirImagenBase64(fTarjeta, 850);
+        btn.textContent = 'Optimizando fotos (3/5)...';
+        const fotoLicencia = await comprimirImagenBase64(fLicencia, 850);
+        btn.textContent = 'Optimizando fotos (4/5)...';
+        const fotoSeguro = await comprimirImagenBase64(fSeguro, 850);
+        btn.textContent = 'Optimizando fotos (5/5)...';
+        const fotoQR = await comprimirImagenBase64(fQR, 650);
 
+        btn.textContent = 'Guardando registro...';
         const res = await fetch('/api/choferes/registro', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -224,7 +237,7 @@
       } catch (e) {
         btn.disabled = false;
         btn.textContent = 'Enviar Solicitud';
-        alert('Error de conexión al registrar');
+        alert('Error al subir documentos: ' + e.message);
       }
     }
   </script>
