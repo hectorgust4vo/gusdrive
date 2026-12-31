@@ -16,7 +16,7 @@ const choferSchema = new mongoose.Schema({
   fotoLicencia: String,
   fotoSeguro: String,
   aprobado: { type: Boolean, default: false },
-  pausado: { type: Boolean, default: false },
+  pausado: { type: Boolean, default: true },
   disponible: { type: Boolean, default: false },
   lat: Number,
   lng: Number,
