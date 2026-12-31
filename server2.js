@@ -125,12 +125,7 @@ app.post('/api/choferes/registro', async (req, res) => {
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
-
-    }
-    res.json({ ok: true, chofer });
-  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
-});
-
+   
 app.get('/api/choferes/:idChofer', async (req, res) => {
   try {
     const ch = await Chofer.findOne({ idChofer: req.params.idChofer });
