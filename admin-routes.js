@@ -37,11 +37,22 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
       if (!validarClave(clave)) {
         return res.status(401).json({ ok: false, error: 'Contraseña incorrecta' });
       }
-      const [choferes, pasajeros, viajesRaw] = await Promise.all([
+      const [choferes, pasajerosRaw, viajesRaw] = await Promise.all([
         Chofer.find({}).sort({ fechaRegistro: -1 }),
         Pasajero.find({}).sort({ ultimoAcceso: -1 }),
         Viaje.find({}).sort({ fechaCreacion: -1, fechaSolicitud: -1 }).limit(100)
       ]);
+
+      const pasajeros = pasajerosRaw.map(p => {
+        const obj = p.toObject();
+        const limpio = String(obj.telefono || obj.idPasajero || '').replace(/^(whatsapp:|telegram:)/i, '');
+        return {
+          ...obj,
+          idPasajero: obj.idPasajero,
+          telefono: limpio,
+          contacto: limpio
+        };
+      });
 
       const viajes = viajesRaw.map(v => {
         const obj = v.toObject();
@@ -55,13 +66,16 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
           hora: m.hora || (m.fecha ? new Date(m.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '')
         }));
 
+        const pasajeroTelLimpio = String(obj.pasajeroTelefono || obj.contactoVisible || obj.pasajeroId || 'Usuario')
+          .replace(/^(whatsapp:|telegram:)/i, '');
+
         return {
           ...obj,
           estado: String(obj.estado || 'PENDIENTE').toUpperCase(),
           fechaSolicitud: obj.fechaSolicitud || obj.fechaCreacion || new Date(),
           modalidad: obj.modalidad || (String(obj.tipoTarifa || '').toUpperCase().includes('TAXI') ? 'TAXIMETRO' : 'OFERTA'),
           oferta: obj.oferta !== undefined ? obj.oferta : (obj.tarifaAcordada || 0),
-          pasajeroTelefono: obj.pasajeroTelefono || obj.contactoVisible || obj.pasajeroId || 'Usuario',
+          pasajeroTelefono: pasajeroTelLimpio,
           choferNombre: obj.choferNombre || obj.nombreChofer || 'Sin asignar',
           placas: obj.placas || obj.placasChofer || '---',
           mensajes: listaMsgs
@@ -71,6 +85,7 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
       res.json({ ok: true, choferes, pasajeros, viajes });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+
   router.post('/api/admin/choferes/aprobar', async (req, res) => {
     try {
       const idChofer = req.body.id || req.body.idChofer;
@@ -119,4 +134,3 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
   return router;
 };
-
