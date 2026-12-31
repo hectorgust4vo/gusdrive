@@ -82,9 +82,16 @@ app.get('/api/choferes/:idChofer', async (req, res) => {
   try {
     const ch = await Chofer.findOne({ idChofer: req.params.idChofer });
     if (!ch) return res.status(404).json({ error: 'Conductor no encontrado' });
+    if (ch.suscripcionActivaHasta && new Date() > new Date(ch.suscripcionActivaHasta) && !ch.pausado) {
+      ch.pausado = true;
+      ch.aprobado = false;
+      ch.disponible = false;
+      await ch.save();
+    }
     res.json(ch);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+
 
 app.get('/api/choferes/:idChofer/viaje-activo', async (req, res) => {
   try {
