@@ -181,7 +181,8 @@
       socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
     }
 
-    function abrirModalPlanes() { document.getElementById('modalPlanes').classList.remove('hidden'); }
+        function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
+
     function cerrarModalPlanes() { document.getElementById('modalPlanes').classList.add('hidden'); }
 
     async function pagarPlan(plan) {
