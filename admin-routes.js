@@ -48,7 +48,7 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
         const limpio = String(obj.telefono || obj.idPasajero || '').replace(/^(whatsapp:|telegram:)/i, '');
         return {
           ...obj,
-          idPasajero: obj.idPasajero,
+          idPasajero: limpio,
           telefono: limpio,
           contacto: limpio
         };
@@ -120,8 +120,15 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
   router.post('/api/admin/pasajeros/eliminar', async (req, res) => {
     if (!verificarPinDev(req)) return res.status(403).json({ ok: false, error: 'PIN incorrecto' });
-    const idPasajero = req.body.id || req.body.idPasajero;
-    await Pasajero.deleteOne({ idPasajero });
+    const id = String(req.body.id || req.body.idPasajero || '');
+    await Pasajero.deleteMany({
+      $or: [
+        { idPasajero: id },
+        { idPasajero: 'whatsapp:' + id },
+        { idPasajero: 'telegram:' + id },
+        { telefono: id }
+      ]
+    });
     res.json({ ok: true });
   });
 
