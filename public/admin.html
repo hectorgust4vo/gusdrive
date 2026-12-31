@@ -1,183 +1,248 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GusDrive — Panel de Administración</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GusDrive - Panel Administrador</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
   <style>
-    *{box-sizing:border-box;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
-    body{margin:0;background:#0f172a;color:#f8fafc;min-height:100vh}
-    .container{max-width:920px;margin:0 auto;padding:18px}
-    .login-box{max-width:400px;margin:70px auto;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:28px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.5)}
-    .login-box img{width:84px;height:84px;object-fit:contain;margin-bottom:8px}
-    input,button{padding:12px 14px;border-radius:12px;border:1px solid #334155;font-size:15px}
-    input{width:100%;background:#0f172a;color:#f8fafc;margin-bottom:12px}
-    button{cursor:pointer;font-weight:700;border:none}
-    .btn-primary{width:100%;background:#0ea5e9;color:#fff}
-    .header{display:flex;align-items:center;justify-content:space-between;background:#1e293b;border:1px solid #334155;border-radius:18px;padding:14px 18px;margin-bottom:16px}
-    .tabs{display:flex;gap:8px;margin-bottom:16px}
-    .tab-btn{flex:1;background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:12px;border-radius:12px;font-size:14px}
-    .tab-btn.active{background:#0ea5e9;color:#fff;border-color:#0ea5e9}
-    .item-card{position:relative;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px;margin-bottom:12px}
-    .btn-eliminar{position:absolute;top:12px;right:12px;background:#7f1d1d;color:#fca5a5;width:30px;height:30px;padding:0;border-radius:50%;font-size:14px;line-height:30px;text-align:center}
-    .chofer-flex{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:34px}
-    .chofer-izq{display:flex;align-items:center;gap:12px}
-    .selfie-thumb{width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #38bdf8;cursor:pointer;background:#334155}
-    .badge-estado{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle}
-    .badge-pendiente,.st-PENDIENTE,.st-BUSCANDO{background:#78350f;color:#fde68a}
-    .badge-pausado,.st-CANCELADO{background:#7f1d1d;color:#fca5a5}
-    .badge-aprobado,.st-FINALIZADO,.st-ACEPTADO,.st-EN_CURSO,.st-CHOFER_EN_PUNTO{background:#14532d;color:#86efac}
-    .antiguedad-tag{font-size:12px;color:#64748b;margin-top:4px}
-    .btn-aprobar{width:100%;background:#22c55e;color:#fff;margin-top:8px}
-    .btn-pausar{width:100%;background:#f59e0b;color:#fff;margin-top:8px}
-    .btn-reactivar{width:100%;background:#0ea5e9;color:#fff;margin-top:8px}
-    .btn-ver-chat{background:#0f172a;border:1px solid #38bdf8;color:#7dd3fc;padding:7px 12px;font-size:13px;margin-top:8px}
-    .hidden{display:none!important}
-    .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.9);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
-    .modal-box{background:#1e293b;border:1px solid #334155;border-radius:18px;padding:18px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;text-align:center}
-    .modal-box img{max-width:100%;max-height:72vh;border-radius:12px;object-fit:contain}
-    .chat-log{text-align:left;background:#0f172a;padding:12px;border-radius:12px;max-height:55vh;overflow-y:auto;font-size:14px;line-height:1.5;margin:10px 0}
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #fff; margin: 0; padding: 16px; }
+
+    .header-brand { text-align: center; margin: 4px 0 16px; }
+    .logo-wrap { width: 76px; height: 76px; border-radius: 20px; margin: 0 auto 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35); background: transparent; }
+    .logo-img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.08); }
+    h1 { color: #38bdf8; margin: 0 0 4px; font-size: 26px; }
+    .subtitulo { color: #94a3b8; font-size: 13px; margin: 0; }
+
+    .login-box { max-width: 380px; margin: 24px auto; background: #1e293b; padding: 26px 22px; border-radius: 16px; border: 1px solid #334155; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    .login-box input { width: 100%; padding: 13px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; margin: 12px 0; }
+    .login-box input:focus { outline: none; border-color: #38bdf8; }
+
+    .btn { width: 100%; padding: 13px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; font-weight: bold; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+    .btn:hover { opacity: 0.92; }
+
+    .btn-aprobar { width: 100%; padding: 10px; background: #16a34a; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-pausar { width: 100%; padding: 10px; background: #d97706; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-reactivar { width: 100%; padding: 10px; background: #0284c7; color: #fff; font-weight: bold; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .btn-ver-chat { padding: 7px 12px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+
+    .resumen-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 820px; margin: 0 auto 18px; }
+    .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px 6px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: bold; color: #38bdf8; }
+    .stat-label { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+    .tabs { display: flex; gap: 8px; max-width: 820px; margin: 0 auto 16px; }
+    .tab { flex: 1; padding: 11px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px; text-align: center; }
+    .tab.activa { background: rgba(56, 189, 248, 0.15); border-color: #38bdf8; color: #38bdf8; }
+
+    .contenedor { max-width: 820px; margin: 0 auto; }
+    .item-card { position: relative; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px 16px 16px 46px; margin-bottom: 12px; }
+    .btn-eliminar { position: absolute; top: 12px; left: 12px; width: 26px; height: 26px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; font-size: 13px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0; }
+    .btn-eliminar:hover { background: #ef4444; color: #fff; }
+
+    .chofer-flex { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .chofer-izq { display: flex; align-items: center; gap: 12px; }
+    .selfie-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 2px solid #38bdf8; background: #0f172a; cursor: pointer; flex-shrink: 0; }
+    .qr-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 2px solid #38bdf8; background: #fff; cursor: pointer; flex-shrink: 0; }
+    .badge-estado { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; vertical-align: middle; }
+    .st-FINALIZADO { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .st-EN_CURSO, .st-EN_CAMINO { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; }
+    .st-SOLICITADO { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+    .st-CANCELADO { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+    .badge-aprobado { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-pendiente { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+    .badge-pausado { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+    .badge-canal-wa { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-canal-tg { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; }
+
+    .antiguedad-tag { display: inline-block; background: #0f172a; border: 1px solid #334155; color: #94a3b8; font-size: 12px; padding: 3px 8px; border-radius: 6px; margin-top: 6px; }
+
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.94); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 20px; }
+    .modal img { max-width: 90%; max-height: 75vh; border-radius: 12px; border: 3px solid #38bdf8; background: #fff; padding: 8px; }
+    .caja-modal-chat { background: #1e293b; border: 1px solid #38bdf8; border-radius: 14px; padding: 18px; width: 100%; max-width: 460px; max-height: 80vh; display: flex; flex-direction: column; }
+    .lista-chat-modal { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #0f172a; border-radius: 10px; margin: 12px 0; }
+    .burbuja-admin { max-width: 85%; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.35; }
+    .b-chofer { align-self: flex-end; background: #2563eb; color: #fff; }
+    .b-pasajero { align-self: flex-start; background: #334155; color: #f8fafc; }
+
+    .caja-modal-pin { background: #1e293b; border: 2px solid #ef4444; border-radius: 14px; padding: 22px; width: 100%; max-width: 340px; text-align: center; }
+    .caja-modal-pin input { width: 160px; padding: 12px; font-size: 22px; text-align: center; letter-spacing: 6px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-weight: bold; margin: 12px 0; }
+    .caja-modal-pin input:focus { outline: none; border-color: #ef4444; }
+    .fila-btns-pin { display: flex; gap: 8px; margin-top: 8px; }
   </style>
 </head>
 <body>
-  <div id="pantallaLogin" class="login-box">
-    <img src="/logo.png" alt="GusDrive" />
-    <h2 style="margin:0 0 6px;color:#38bdf8">GusDrive Admin</h2>
-    <p style="margin:0 0 18px;font-size:14px;color:#94a3b8">Acceso exclusivo de administración</p>
-    <input id="adminPass" type="password" placeholder="Contraseña de administrador" onkeydown="if(event.key==='Enter')entrarAdmin()" />
-    <button class="btn-primary" onclick="entrarAdmin()">Entrar al Panel</button>
+
+  <div class="header-brand">
+    <div class="logo-wrap">
+      <img src="/logo.png" alt="Logo GusDrive" class="logo-img">
+    </div>
+    <h1>GusDrive</h1>
+    <p class="subtitulo">Panel de Administración</p>
   </div>
 
-  <div id="panelAdmin" class="container hidden">
-    <div class="header">
-      <div style="display:flex;align-items:center;gap:10px">
-        <img src="/logo.png" alt="Logo" style="width:38px;height:38px;object-fit:contain" />
-        <div>
-          <div style="font-weight:800;font-size:18px;color:#38bdf8">Panel de Administración</div>
-          <div style="font-size:12px;color:#94a3b8">GusDrive • Durango, Gómez Palacio y Lerdo</div>
-        </div>
+  <div id="vistaLogin" class="login-box">
+    <p style="color:#cbd5e1; font-size:14px; margin-top:0;">Ingresa la contraseña de administrador:</p>
+    <input type="password" id="inputClave" placeholder="Contraseña de acceso" onkeydown="if(event.key==='Enter') iniciarSesionAdmin()" />
+    <button type="button" class="btn" id="btnEntrarAdmin" onclick="iniciarSesionAdmin()">Entrar al Panel</button>
+    <p id="errorLogin" style="color:#f87171; font-size:13px; margin-bottom:0;"></p>
+  </div>
+
+  <div id="vistaAdmin" style="display:none;">
+    <div class="resumen-grid">
+      <div class="stat-card">
+        <div class="stat-num" id="statChoferes">0</div>
+        <div class="stat-label">Choferes</div>
       </div>
-      <div style="display:flex;gap:8px">
-        <button style="background:#0ea5e9;color:#fff;padding:8px 12px;font-size:13px" onclick="cargarResumen()">🔄 Actualizar</button>
-        <button style="background:#334155;color:#fff;padding:8px 12px;font-size:13px" onclick="salirAdmin()">Salir</button>
+      <div class="stat-card">
+        <div class="stat-num" id="statPasajeros">0</div>
+        <div class="stat-label">Pasajeros</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statViajes">0</div>
+        <div class="stat-label">Viajes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statIngresos">$0</div>
+        <div class="stat-label">Movido</div>
       </div>
     </div>
 
     <div class="tabs">
-      <button id="tabBtnChoferes" class="tab-btn active" onclick="mostrarTab('choferes')">🚕 Conductores (<span id="cntChoferes">0</span>)</button>
-      <button id="tabBtnPasajeros" class="tab-btn" onclick="mostrarTab('pasajeros')">👤 Pasajeros (<span id="cntPasajeros">0</span>)</button>
-      <button id="tabBtnViajes" class="tab-btn" onclick="mostrarTab('viajes')">🛣️ Viajes (<span id="cntViajes">0</span>)</button>
+      <div class="tab activa" id="tabChoferes" onclick="cambiarTab('choferes')">🚕 Choferes</div>
+      <div class="tab" id="tabPasajeros" onclick="cambiarTab('pasajeros')">📱 Pasajeros</div>
+      <div class="tab" id="tabViajes" onclick="cambiarTab('viajes')">🗺️ Viajes</div>
     </div>
 
-    <div id="secChoferes"><div id="listaChoferes"></div></div>
-    <div id="secPasajeros" class="hidden"><div id="listaPasajeros"></div></div>
-    <div id="secViajes" class="hidden"><div id="listaViajes"></div></div>
-  </div>
-
-  <div id="modalImagen" class="modal-bg hidden" onclick="if(event.target===this)this.classList.add('hidden')">
-    <div class="modal-box">
-      <img id="imgGrande" src="" alt="Documento" />
-      <button style="width:100%;background:#334155;color:#fff;margin-top:12px" onclick="document.getElementById('modalImagen').classList.add('hidden')">Cerrar visor</button>
+    <div class="contenedor">
+      <button type="button" class="btn" style="background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; margin-bottom:14px; box-shadow:none;" onclick="cargarDatos()">🔄 Actualizar Datos</button>
+      <div id="listaChoferes"></div>
+      <div id="listaPasajeros" style="display:none;"></div>
+      <div id="listaViajes" style="display:none;"></div>
     </div>
   </div>
 
-  <div id="modalChat" class="modal-bg hidden" onclick="if(event.target===this)this.classList.add('hidden')">
-    <div class="modal-box">
-      <h3 style="margin:0;color:#38bdf8">💬 Historial de Conversación</h3>
-      <div id="contenidoChatModal" class="chat-log"></div>
-      <button style="width:100%;background:#334155;color:#fff" onclick="document.getElementById('modalChat').classList.add('hidden')">Cerrar chat</button>
+  <div id="modalQr" class="modal" onclick="this.style.display='none'">
+    <img id="imgModal" src="" alt="Vista ampliada" />
+    <p style="color:#cbd5e1; font-size:14px; margin-top:12px;">Toca en cualquier parte para cerrar</p>
+  </div>
+
+  <div id="modalChat" class="modal" onclick="if(event.target===this) this.style.display='none'">
+    <div class="caja-modal-chat">
+      <div style="font-weight:bold; color:#38bdf8; font-size:16px;" id="tituloChatModal">💬 Historial de Conversación</div>
+      <div class="lista-chat-modal" id="contenidoChatModal"></div>
+      <button type="button" class="btn" onclick="document.getElementById('modalChat').style.display='none'">Cerrar Chat</button>
     </div>
   </div>
+
+  <div id="modalPinEliminar" class="modal" onclick="if(event.target===this) cerrarModalPin()">
+    <div class="caja-modal-pin">
+      <div style="font-weight:bold; color:#f87171; font-size:17px;">🔐 Confirmación de Desarrollador</div>
+      <p style="color:#cbd5e1; font-size:13px; margin:8px 0 0;" id="textoConfirmarPin">Ingresa el PIN de 4 dígitos para eliminar este registro:</p>
+      <input type="password" id="inputPinDeveloper" maxlength="4" placeholder="••••" inputmode="numeric" onkeydown="if(event.key==='Enter') confirmarEliminacionConPin()" />
+      <div id="errorPinDeveloper" style="color:#f87171; font-size:12px; font-weight:bold; min-height:16px;"></div>
+      <div class="fila-btns-pin">
+        <button type="button" class="btn" style="background:#334155; box-shadow:none;" onclick="cerrarModalPin()">Cancelar</button>
+        <button type="button" class="btn" style="background:#dc2626; box-shadow:none;" id="btnConfirmarEliminar" onclick="confirmarEliminacionConPin()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    let claveAdmin = sessionStorage.getItem('gus_admin_clave') || '';
+    let claveGuardada = '';
     let viajesMap = {};
-    window.docsChoferesMap = {};
+    let eliminacionPendiente = null;
 
-    function escaparTexto(txt) {
-      return String(txt || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    function iniciarSesionAdmin() {
+      const input = document.getElementById('inputClave');
+      claveGuardada = input ? input.value.trim() : '';
+      if (!claveGuardada) {
+        document.getElementById('errorLogin').innerText = 'Escribe la contraseña de acceso.';
+        return;
+      }
+      cargarDatos();
     }
 
-    function calcularAntiguedadTexto(fechaStr) {
-      if (!fechaStr) return 'Registro reciente';
-      const f = new Date(fechaStr);
-      const dias = Math.max(0, Math.floor((Date.now() - f.getTime()) / (1000 * 60 * 60 * 24)));
-      const fechaFmt = f.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-      return `📅 Registro: ${fechaFmt} (${dias} días)`;
-    }
+    async function cargarDatos() {
+      const btn = document.getElementById('btnEntrarAdmin');
+      const errEl = document.getElementById('errorLogin');
+      if (btn) {
+        btn.innerText = 'Verificando...';
+        btn.disabled = true;
+      }
+      if (errEl) errEl.innerText = '';
 
-    function verImagenGrande(src) {
-      if (!src) return alert('Este documento aún no ha sido subido.');
-      document.getElementById('imgGrande').src = src;
-      document.getElementById('modalImagen').classList.remove('hidden');
-    }
-
-    function verChatViaje(idViaje) {
-      const v = viajesMap[idViaje];
-      if (!v || !Array.isArray(v.mensajes)) return;
-      const box = document.getElementById('contenidoChatModal');
-      box.innerHTML = v.mensajes.map(m => {
-        const quien = m.remitente === 'chofer' ? '🚕 Chofer' : '👤 Pasajero';
-        const hora = m.hora ? ` <span style="color:#64748b;font-size:11px">(${escaparTexto(m.hora)})</span>` : '';
-        return `<div style="margin-bottom:8px"><strong>${quien}</strong>${hora}: ${escaparTexto(m.texto)}</div>`;
-      }).join('');
-      document.getElementById('modalChat').classList.remove('hidden');
-    }
-
-    function mostrarTab(tab) {
-      document.getElementById('secChoferes').classList.toggle('hidden', tab !== 'choferes');
-      document.getElementById('secPasajeros').classList.toggle('hidden', tab !== 'pasajeros');
-      document.getElementById('secViajes').classList.toggle('hidden', tab !== 'viajes');
-      document.getElementById('tabBtnChoferes').classList.toggle('active', tab === 'choferes');
-      document.getElementById('tabBtnPasajeros').classList.toggle('active', tab === 'pasajeros');
-      document.getElementById('tabBtnViajes').classList.toggle('active', tab === 'viajes');
-    }
-
-    async function entrarAdmin() {
-      const pass = document.getElementById('adminPass').value.trim();
-      if (!pass) return alert('Ingresa la contraseña de administrador');
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pass })
-      });
-      const data = await res.json();
-      if (!data.ok) return alert(data.error || 'Contraseña incorrecta');
-      claveAdmin = pass;
-      sessionStorage.setItem('gus_admin_clave', pass);
-      document.getElementById('pantallaLogin').classList.add('hidden');
-      document.getElementById('panelAdmin').classList.remove('hidden');
-      cargarResumen();
-    }
-
-    function salirAdmin() {
-      sessionStorage.removeItem('gus_admin_clave');
-      location.reload();
-    }
-    async function cargarResumen() {
       try {
-        const res = await fetch('/api/admin/resumen?clave=' + encodeURIComponent(claveAdmin));
-        const data = await res.json();
-        if (!data.ok) {
-          salirAdmin();
+        const res = await fetch('/api/admin/resumen?clave=' + encodeURIComponent(claveGuardada));
+        if (!res.ok) {
+          let msg = 'Contraseña incorrecta (' + res.status + ')';
+          try {
+            const errJson = await res.json();
+            if (errJson.error) msg = errJson.error;
+          } catch (_) {}
+          if (errEl) errEl.innerText = msg;
+          if (btn) {
+            btn.innerText = 'Entrar al Panel';
+            btn.disabled = false;
+          }
           return;
         }
-        renderizarTodo(data.choferes || [], data.pasajeros || [], data.viajes || []);
+        const data = await res.json();
+        document.getElementById('vistaLogin').style.display = 'none';
+        document.getElementById('vistaAdmin').style.display = 'block';
+        renderizarTodo(data.choferes || [], data.viajes || [], data.pasajeros || []);
       } catch (e) {
-        alert('Error cargando datos del servidor');
+        if (errEl) errEl.innerText = 'Error de conexión con el servidor.';
+      }
+
+      if (btn) {
+        btn.innerText = 'Entrar al Panel';
+        btn.disabled = false;
       }
     }
 
-    function renderizarTodo(choferes, pasajeros, viajes) {
-      document.getElementById('cntChoferes').textContent = choferes.length;
-      document.getElementById('cntPasajeros').textContent = pasajeros.length;
-      document.getElementById('cntViajes').textContent = viajes.length;
+    function calcularAntiguedadTexto(fechaIso) {
+      if (!fechaIso) return 'Fecha de alta no registrada';
+      const fecha = new Date(fechaIso);
+      if (isNaN(fecha.getTime())) return 'Fecha de alta no registrada';
 
-      // 1. RENDER CHOFERES
+      const fechaStr = fecha.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+      const diffMs = Date.now() - fecha.getTime();
+      const dias = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+
+      let textoDias = '';
+      if (dias === 0) textoDias = 'Hoy';
+      else if (dias === 1) textoDias = '1 día de antigüedad';
+      else if (dias < 30) textoDias = dias + ' días de antigüedad';
+      else {
+        const meses = Math.floor(dias / 30);
+        textoDias = meses === 1 ? '1 mes de antigüedad' : meses + ' meses de antigüedad';
+      }
+
+      return '📅 Alta: ' + fechaStr + ' (' + textoDias + ')';
+    }
+
+    function escaparTexto(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderizarTodo(choferes, viajes, pasajeros) {
+      document.getElementById('statChoferes').innerText = choferes.length;
+      document.getElementById('statPasajeros').innerText = pasajeros.length;
+      document.getElementById('statViajes').innerText = viajes.length;
+
+      const totalDinero = viajes
+        .filter(v => v.estado === 'FINALIZADO')
+        .reduce((sum, v) => sum + (Number(v.oferta) || 0), 0);
+      document.getElementById('statIngresos').innerText = '$' + totalDinero;
+
+                // 1. RENDER CHOFERES
       window.docsChoferesMap = {};
       const contChoferes = document.getElementById('listaChoferes');
       contChoferes.innerHTML = choferes.length === 0
@@ -250,18 +315,31 @@
         ? '<p style="text-align:center; color:#94a3b8;">Aún no hay pasajeros registrados.</p>'
         : pasajeros.map(p => {
             const idP = escaparTexto(p.idPasajero || p._id);
-            const telSoloDigitos = idP.replace(/\D/g, '');
-            const linkWa = telSoloDigitos.length >= 10
-              ? ' • <a href="https://wa.me' + telSoloDigitos + '" target="_blank" style="color:#38bdf8;text-decoration:none">Abrir WhatsApp ↗</a>'
-              : '';
-            const ultimo = p.ultimoAcceso ? new Date(p.ultimoAcceso).toLocaleString('es-MX') : '';
+            const esTg = p.canal === 'telegram';
+            const badgeCanal = esTg
+              ? '<span class="badge-estado badge-canal-tg">✈️ Telegram</span>'
+              : '<span class="badge-estado badge-canal-wa">💬 WhatsApp</span>';
+
+            const fechaUltimo = p.ultimoContacto
+              ? new Date(p.ultimoContacto).toLocaleString('es-MX')
+              : 'Reciente';
+
+            const telLimpio = escaparTexto(p.telefonoOId || p.idPasajero);
+            const linkDirecto = esTg
+              ? ''
+              : ' • <a href="https://wa.me/' + telLimpio + '" target="_blank" style="color:#38bdf8; text-decoration:none;">Abrir WhatsApp ↗</a>';
+
             return '<div class="item-card">' +
-              '<button type="button" class="btn-eliminar" onclick="solicitarPinEliminar(\'pasajero\', \'' + idP + '\')" title="Eliminar pasajero">✕</button>' +
-              '<div style="font-size:16px; font-weight:bold; color:#fff;">👤 ' + escaparTexto(p.nombre || 'Pasajero') + '</div>' +
-              '<div style="font-size:13px; color:#cbd5e1; margin:4px 0;">📱 Teléfono: <b>' + idP + '</b>' + linkWa + '</div>' +
-              '<div style="font-size:12px; color:#64748b;">Plataforma: ' + escaparTexto(p.plataforma || '') + ' • Último acceso: ' + ultimo + '</div>' +
+              '<button type="button" class="btn-eliminar" onclick="solicitarPinEliminar(\'pasajero\', \'' + idP + '\')" title="Eliminar usuario">✕</button>' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                '<span style="font-size:16px; font-weight:bold; color:#fff;">' + escaparTexto(p.nombre || 'Usuario') + ' ' + badgeCanal + '</span>' +
+                '<span style="font-size:13px; font-weight:bold; color:#38bdf8;">' + (p.totalSolicitudes || 0) + ' viajes</span>' +
+              '</div>' +
+              '<div style="font-size:14px; color:#cbd5e1; margin:4px 0;">📱 ID / Teléfono: <b>' + telLimpio + '</b>' + linkDirecto + '</div>' +
+              '<div style="font-size:12px; color:#64748b;">Última actividad: ' + fechaUltimo + '</div>' +
             '</div>';
           }).join('');
+
       // 3. RENDER VIAJES
       viajesMap = {};
       const contViajes = document.getElementById('listaViajes');
@@ -298,48 +376,139 @@
           }).join('');
     }
 
-    async function aprobarChofer(id) {
-      if (!confirm('¿Confirmas que revisaste los documentos y deseas aprobar a este conductor?')) return;
-      await fetch('/api/admin/choferes/aprobar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id })
-      });
-      cargarResumen();
+    function solicitarPinEliminar(tipo, id) {
+      eliminacionPendiente = { tipo: tipo, id: id };
+      const etiquetas = {
+        chofer: 'este conductor',
+        pasajero: 'este usuario',
+        viaje: 'este registro de viaje'
+      };
+      document.getElementById('textoConfirmarPin').innerText =
+        'Ingresa el PIN de 4 dígitos para eliminar ' + (etiquetas[tipo] || 'este registro') + ':';
+      document.getElementById('inputPinDeveloper').value = '';
+      document.getElementById('errorPinDeveloper').innerText = '';
+      document.getElementById('modalPinEliminar').style.display = 'flex';
+      setTimeout(() => document.getElementById('inputPinDeveloper').focus(), 100);
     }
 
-    async function cambiarPausaChofer(id, pausado) {
-      await fetch('/api/admin/choferes/pausar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, pausado })
-      });
-      cargarResumen();
+    function cerrarModalPin() {
+      eliminacionPendiente = null;
+      document.getElementById('modalPinEliminar').style.display = 'none';
     }
 
-    async function solicitarPinEliminar(tipo, id) {
-      const pin = prompt('Ingresa tu PIN de desarrollador (4 dígitos) para eliminar:');
-      if (!pin) return;
-      const ruta = tipo === 'chofer'
-        ? '/api/admin/choferes/eliminar'
-        : (tipo === 'pasajero' ? '/api/admin/pasajeros/eliminar' : '/api/admin/viajes/eliminar');
-      const res = await fetch(ruta, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, pinDeveloper: pin })
-      });
-      const data = await res.json();
-      if (!data.ok) return alert(data.error || 'PIN incorrecto');
-      cargarResumen();
-    }
+    async function confirmarEliminacionConPin() {
+      if (!eliminacionPendiente) return;
+      const pin = document.getElementById('inputPinDeveloper').value.trim();
+      const errEl = document.getElementById('errorPinDeveloper');
 
-    window.addEventListener('DOMContentLoaded', () => {
-      if (claveAdmin) {
-        document.getElementById('pantallaLogin').classList.add('hidden');
-        document.getElementById('panelAdmin').classList.remove('hidden');
-        cargarResumen();
+      if (pin.length < 4) {
+        errEl.innerText = 'Ingresa los 4 dígitos del PIN.';
+        return;
       }
-    });
+
+      const rutas = {
+        chofer: '/api/admin/choferes/eliminar',
+        pasajero: '/api/admin/pasajeros/eliminar',
+        viaje: '/api/admin/viajes/eliminar'
+      };
+
+      const btn = document.getElementById('btnConfirmarEliminar');
+      btn.innerText = 'Eliminando...';
+      btn.disabled = true;
+      errEl.innerText = '';
+
+      try {
+        const res = await fetch(rutas[eliminacionPendiente.tipo], {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: eliminacionPendiente.id,
+            clave: claveGuardada,
+            pinDeveloper: pin
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.innerText = data.error || 'PIN incorrecto';
+          btn.innerText = 'Eliminar';
+          btn.disabled = false;
+          return;
+        }
+        cerrarModalPin();
+        cargarDatos();
+      } catch (e) {
+        errEl.innerText = 'Error de conexión';
+      }
+
+      btn.innerText = 'Eliminar';
+      btn.disabled = false;
+    }
+
+    function verChatViaje(idViaje) {
+      const viaje = viajesMap[idViaje];
+      if (!viaje || !viaje.mensajes) return;
+
+      document.getElementById('tituloChatModal').innerText = '💬 Chat del viaje ' + idViaje;
+      const cont = document.getElementById('contenidoChatModal');
+      cont.innerHTML = viaje.mensajes.map(m => {
+        const clase = m.remitente === 'chofer' ? 'burbuja-admin b-chofer' : 'burbuja-admin b-pasajero';
+        const quien = m.remitente === 'chofer' ? '🚕 Chofer' : '📱 Pasajero';
+        return '<div class="' + clase + '">' +
+          '<div style="font-size:10px; opacity:0.8; margin-bottom:2px;">' + quien + ' • ' + escaparTexto(m.hora || '') + '</div>' +
+          '<div>' + escaparTexto(m.texto) + '</div>' +
+        '</div>';
+      }).join('');
+
+      document.getElementById('modalChat').style.display = 'flex';
+    }
+
+    async function aprobarChofer(id) {
+      if (!confirm('¿Autorizar a este conductor para que pueda recibir viajes?')) return;
+      try {
+        const res = await fetch('/api/admin/choferes/aprobar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo aprobar el chofer');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    async function cambiarPausaChofer(id, pausar) {
+      const textoConfirm = pausar
+        ? '¿Pausar la cuenta de este conductor por falta de suscripción semanal?'
+        : '¿Reactivar la suscripción semanal de este conductor?';
+      if (!confirm(textoConfirm)) return;
+
+      try {
+        const res = await fetch('/api/admin/choferes/pausar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, pausado: pausar, clave: claveGuardada })
+        });
+        if (res.ok) cargarDatos();
+        else alert('No se pudo actualizar el estado');
+      } catch (e) {
+        alert('Error de conexión');
+      }
+    }
+
+    function cambiarTab(cual) {
+      document.getElementById('tabChoferes').className = cual === 'choferes' ? 'tab activa' : 'tab';
+      document.getElementById('tabPasajeros').className = cual === 'pasajeros' ? 'tab activa' : 'tab';
+      document.getElementById('tabViajes').className = cual === 'viajes' ? 'tab activa' : 'tab';
+      document.getElementById('listaChoferes').style.display = cual === 'choferes' ? 'block' : 'none';
+      document.getElementById('listaPasajeros').style.display = cual === 'pasajeros' ? 'block' : 'none';
+      document.getElementById('listaViajes').style.display = cual === 'viajes' ? 'block' : 'none';
+    }
+
+    function verImagenGrande(src) {
+      document.getElementById('imgModal').src = src;
+      document.getElementById('modalQr').style.display = 'flex';
+    }
   </script>
 </body>
 </html>
