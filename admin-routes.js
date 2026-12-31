@@ -23,6 +23,21 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
   router.post('/api/admin/verificar', manejarLogin);
   router.post('/admin/login', manejarLogin);
 
+  router.get('/api/admin/resumen', async (req, res) => {
+    try {
+      const clave = req.query.clave || req.headers['x-admin-pass'] || '';
+      if (!validarClave(clave)) {
+        return res.status(401).json({ ok: false, error: 'Contraseña incorrecta' });
+      }
+      const [choferes, pasajeros, viajes] = await Promise.all([
+        Chofer.find({}).sort({ fechaRegistro: -1 }),
+        Pasajero.find({}).sort({ ultimoAcceso: -1 }),
+        Viaje.find({}).sort({ fechaCreacion: -1 }).limit(100)
+      ]);
+      res.json({ ok: true, choferes, pasajeros, viajes });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   router.get('/api/admin/datos', async (req, res) => {
     try {
       const pass = req.headers['x-admin-pass'] || req.query.pass || '';
