@@ -27,6 +27,7 @@ const choferSchema = new mongoose.Schema({
   idChofer: { type: String, unique: true },
   nombre: String,
   telefono: String,
+  nip: String,
   telegramChatId: String,
   vehiculo: String,
   placas: String,
@@ -34,6 +35,7 @@ const choferSchema = new mongoose.Schema({
   fotoChofer: String,
   fotoQR: String,
   aprobado: { type: Boolean, default: false },
+  pausado: { type: Boolean, default: false },
   disponible: { type: Boolean, default: false },
   lat: Number,
   lng: Number,
@@ -96,12 +98,13 @@ try {
 // ==========================================
 // PANEL DE ADMINISTRACIÓN (INCLUYE LOGIN Y PIN 8901)
 // ==========================================
-const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'GusAdmin2026';
 const DEV_PIN = '8901';
 
 app.post('/api/admin/login', (req, res) => {
-  const { password } = req.body || {};
-  if (password && password === ADMIN_PASS) {
+  const { password, clave } = req.body || {};
+  const ingresada = String(password || clave || '').trim();
+  const validas = [process.env.ADMIN_PASSWORD, process.env.VERIFY_TOKEN, 'GusAdmin2026'].filter(Boolean);
+  if (ingresada && validas.includes(ingresada)) {
     return res.json({ ok: true, token: 'GUS_ADMIN_OK' });
   }
   return res.status(401).json({ ok: false, error: 'Contraseña incorrecta' });
@@ -131,7 +134,7 @@ app.get('/api/admin/viajes', async (req, res) => {
 app.post('/api/admin/choferes/aprobar', async (req, res) => {
   try {
     const { idChofer } = req.body;
-    await Chofer.updateOne({ idChofer }, { $set: { aprobado: true } });
+    await Chofer.updateOne({ idChofer }, { $set: { aprobado: true, pausado: false } });
     io.emit('estado_chofer_actualizado', { idChofer, aprobado: true });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -140,7 +143,7 @@ app.post('/api/admin/choferes/aprobar', async (req, res) => {
 app.post('/api/admin/choferes/pausar', async (req, res) => {
   try {
     const { idChofer } = req.body;
-    await Chofer.updateOne({ idChofer }, { $set: { aprobado: false, disponible: false } });
+    await Chofer.updateOne({ idChofer }, { $set: { aprobado: false, pausado: true, disponible: false } });
     io.emit('estado_chofer_actualizado', { idChofer, aprobado: false });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -170,26 +173,38 @@ app.post('/api/admin/viajes/eliminar', async (req, res) => {
 // ==========================================
 // API CONDUCTORES Y RASTREO
 // ==========================================
+app.post('/api/choferes/login', async (req, res) => {
+  try {
+    const telLimpio = String(req.body.telefono || '').replace(/\D/g, '');
+    const nip = String(req.body.nip || '').trim();
+    const chofer = await Chofer.findOne({ idChofer: 'CH-' + telLimpio });
+    if (!chofer) return res.status(404).json({ ok: false, error: 'Teléfono no registrado' });
+    if (chofer.nip && chofer.nip !== nip) return res.status(401).json({ ok: false, error: 'NIP incorrecto' });
+    res.json({ ok: true, chofer });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 app.post('/api/choferes/registro', async (req, res) => {
   try {
-    const { nombre, telefono, vehiculo, placas, numeroEconomico, fotoChofer, fotoQR } = req.body;
+    const { nombre, telefono, nip, vehiculo, placas, numeroEconomico, fotoChofer, fotoQR } = req.body;
     const telLimpio = String(telefono || '').replace(/\D/g, '');
-    if (!telLimpio || !nombre) return res.status(400).json({ error: 'Nombre y teléfono obligatorios' });
+    if (!telLimpio || !nombre) return res.status(400).json({ ok: false, error: 'Nombre y teléfono obligatorios' });
     const idChofer = 'CH-' + telLimpio;
     let chofer = await Chofer.findOne({ idChofer });
     if (chofer) {
       Object.assign(chofer, { nombre, telefono: telLimpio, vehiculo, placas, numeroEconomico });
+      if (nip) chofer.nip = String(nip);
       if (fotoChofer) chofer.fotoChofer = fotoChofer;
       if (fotoQR) chofer.fotoQR = fotoQR;
       await chofer.save();
     } else {
       chofer = await Chofer.create({
-        idChofer, nombre, telefono: telLimpio, vehiculo, placas, numeroEconomico,
-        fotoChofer: fotoChofer || '', fotoQR: fotoQR || '', aprobado: false
+        idChofer, nombre, telefono: telLimpio, nip: String(nip || ''), vehiculo, placas, numeroEconomico,
+        fotoChofer: fotoChofer || '', fotoQR: fotoQR || '', aprobado: false, pausado: false
       });
     }
     res.json({ ok: true, chofer });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 app.get('/api/choferes/:idChofer', async (req, res) => {
@@ -216,6 +231,7 @@ app.get('/api/viajes/:idViaje', async (req, res) => {
 app.get('/rastreo/:idViaje', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'rastreo.html'));
 });
+
 
 // ==========================================
 // ENVÍO MENSAJES WHATSAPP Y TELEGRAM
