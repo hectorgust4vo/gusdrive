@@ -19,6 +19,7 @@
     .badge{display:inline-block;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;margin-top:4px}
     .badge-ok{background:#14532d;color:#86efac}
     .badge-pause{background:#7f1d1d;color:#fca5a5}
+    .badge-wait{background:#78350f;color:#fde68a}
     button{width:100%;padding:14px 16px;border-radius:14px;border:none;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:10px}
     .btn-primary{background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff}
     .btn-green{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff}
@@ -34,9 +35,9 @@
 <body>
   <div class="container">
     <div id="bannerExito" class="card hidden" style="background:#14532d;border-color:#22c55e;color:#dcfce7;text-align:center">
-      <div style="font-size:18px;font-weight:800;margin-bottom:6px">✅ ¡Suscripción Activada con Éxito!</div>
-      <div style="font-size:14px;margin-bottom:14px">Tu pago fue confirmado y tu cuenta ya está lista para recibir viajes.</div>
-      <button class="btn-green" style="margin:0" onclick="window.location.href='/panel-chofer.html'">🚕 Ir a mi Panel de Viajes</button>
+      <div style="font-size:18px;font-weight:800;margin-bottom:6px">✅ ¡Pago de Suscripción Confirmado!</div>
+      <div style="font-size:14px;margin-bottom:14px">Tu pago fue registrado correctamente.</div>
+      <button class="btn-green" style="margin:0" onclick="window.location.href='/panel-chofer.html'">🚕 Ir a mi Panel</button>
     </div>
 
     <div id="bannerCancelado" class="card hidden" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;text-align:center">
@@ -56,9 +57,9 @@
     </div>
 
     <div id="tarjetaPlanActivo" class="card hidden" style="border:1px solid #22c55e;text-align:center">
-      <div style="font-size:18px;font-weight:800;color:#86efac;margin-bottom:6px">✅ Suscripción Activa</div>
-      <div id="detallePlanActivo" style="font-size:15px;color:#e2e8f0;margin-bottom:14px">Tu cuenta está al corriente y lista para recibir viajes.</div>
-      <button class="btn-green" onclick="window.location.href='/panel-chofer.html'">🚕 Ir a mi Panel de Viajes</button>
+      <div style="font-size:18px;font-weight:800;color:#86efac;margin-bottom:6px">✅ Suscripción Pagada</div>
+      <div id="detallePlanActivo" style="font-size:15px;color:#e2e8f0;margin-bottom:14px">Tu suscripción está al corriente.</div>
+      <button class="btn-green" onclick="window.location.href='/panel-chofer.html'">🚕 Ir a mi Panel</button>
       <button class="btn-ghost" style="margin:0;font-size:14px" onclick="document.getElementById('bloquePlanes').classList.toggle('hidden')">🔄 Ver o cambiar de plan</button>
     </div>
 
@@ -96,23 +97,31 @@
       const tarjetaActiva = document.getElementById('tarjetaPlanActivo');
       const bloquePlanes = document.getElementById('bloquePlanes');
 
-      if (ch.aprobado && !ch.pausado) {
+      if (!ch.pausado) {
         let fechaTxt = '';
         if (ch.suscripcionActivaHasta) {
           fechaTxt = new Date(ch.suscripcionActivaHasta).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
         }
-        badge.textContent = fechaTxt ? `✅ Activo • Vence: ${fechaTxt}` : '✅ Activo / Al corriente';
-        badge.className = 'badge badge-ok';
-
         const nombrePlan = ch.planSuscripcion ? ch.planSuscripcion.toUpperCase() : 'VIGENTE';
-        document.getElementById('detallePlanActivo').innerHTML = fechaTxt
-          ? `Plan <strong>${nombrePlan}</strong> activo hasta el <strong>${fechaTxt}</strong>.`
-          : `Plan <strong>${nombrePlan}</strong> activo y al corriente.`;
+
+        if (ch.aprobado) {
+          badge.textContent = fechaTxt ? `✅ Activo • Vence: ${fechaTxt}` : '✅ Activo / Al corriente';
+          badge.className = 'badge badge-ok';
+          document.getElementById('detallePlanActivo').innerHTML = fechaTxt
+            ? `Plan <strong>${nombrePlan}</strong> activo hasta el <strong>${fechaTxt}</strong>.`
+            : `Plan <strong>${nombrePlan}</strong> activo y al corriente.`;
+        } else {
+          badge.textContent = '⏳ Pago listo • Docs en revisión';
+          badge.className = 'badge badge-wait';
+          document.getElementById('detallePlanActivo').innerHTML = fechaTxt
+            ? `Plan <strong>${nombrePlan}</strong> pagado (vigente hasta <strong>${fechaTxt}</strong>).<br><small style="color:#fde68a">⏳ Tus documentos están siendo revisados por el administrador para activar tu cuenta.</small>`
+            : `Plan <strong>${nombrePlan}</strong> pagado.<br><small style="color:#fde68a">⏳ Tus documentos están siendo revisados por el administrador.</small>`;
+        }
 
         tarjetaActiva.classList.remove('hidden');
         bloquePlanes.classList.add('hidden');
       } else {
-        badge.textContent = '⏸️ Pausado / Pendiente';
+        badge.textContent = '⏸️ Pausado / Sin suscripción';
         badge.className = 'badge badge-pause';
         tarjetaActiva.classList.add('hidden');
         bloquePlanes.classList.remove('hidden');
