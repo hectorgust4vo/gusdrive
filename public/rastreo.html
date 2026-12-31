@@ -70,7 +70,6 @@
       <div>© 2026 GusDrive • Durango</div>
     </footer>
   </div>
-
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
@@ -114,11 +113,23 @@
         const lat = v.origen?.lat || 25.5428;
         const lng = v.origen?.lng || -103.5245;
         map = L.map('map').setView([lat, lng], 15);
-        const urlOsm = 'https://' + 'tile.' + 'openstreetmap' + '.org/{z}/{x}/{y}.png';
+        const urlOsm = ['https://', 'tile.', 'openstreetmap', '.org/{z}/{x}/{y}.png'].join('');
         L.tileLayer(urlOsm, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 
         markerPasajero = L.marker([lat, lng]).addTo(map).bindPopup('📍 Tu punto de partida').openPopup();
         markerTaxi = L.marker([lat, lng]).addTo(map).bindPopup('🚕 Tu Taxi GusDrive');
+
+        if (v.destino && v.destino.lat && v.destino.lng && (v.destino.lat !== lat || v.destino.lng !== lng)) {
+          L.marker([v.destino.lat, v.destino.lng]).addTo(map).bindPopup('🏁 Destino');
+          const urlRuta = ['https://', 'router.', 'project-osrm', '.org/route/v1/driving/', lng, ',', lat, ';', v.destino.lng, ',', v.destino.lat, '?overview=full&geometries=geojson'].join('');
+          fetch(urlRuta).then(r => r.json()).then(dataR => {
+            if (dataR.routes && dataR.routes[0]) {
+              const coords = dataR.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+              const linea = L.polyline(coords, { color: '#22c55e', weight: 5, opacity: 0.85 }).addTo(map);
+              map.fitBounds(linea.getBounds(), { padding: [30, 30] });
+            }
+          }).catch(() => {});
+        }
 
         const box = document.getElementById('chatMensajes');
         (v.mensajesChat || []).forEach(m => {
@@ -150,14 +161,13 @@
       box.scrollTop = box.scrollHeight;
     });
 
-       function enviarMensaje() {
+    function enviarMensaje() {
       const inp = document.getElementById('chatInput');
       const texto = inp.value.trim();
       if (!texto) return;
       socket.emit('mensaje_chat_pasajero_web', { idViaje, texto });
       inp.value = '';
     }
-
 
     window.addEventListener('DOMContentLoaded', cargarViaje);
   </script>
