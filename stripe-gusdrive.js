@@ -69,7 +69,6 @@ router.post('/api/stripe/confirmar-pago', async (req, res) => {
           { idChofer },
           {
             $set: {
-              aprobado: true,
               pausado: false,
               stripeCustomerId: session.customer || '',
               stripeSubscriptionId: session.subscription || '',
@@ -116,7 +115,6 @@ function crearWebhookStripe(ChoferModel) {
             { idChofer },
             {
               pausado: false,
-              aprobado: true,
               stripeCustomerId: obj.customer || '',
               stripeSubscriptionId: subId,
               planSuscripcion: plan,
@@ -128,7 +126,7 @@ function crearWebhookStripe(ChoferModel) {
           const venceRenov = calcularFechaVencimiento(chExistente?.planSuscripcion || plan);
           await ChoferModel.findOneAndUpdate(
             { stripeSubscriptionId: subId },
-            { pausado: false, aprobado: true, suscripcionActivaHasta: venceRenov }
+            { pausado: false, suscripcionActivaHasta: venceRenov }
           );
         }
       } else if (event.type === 'customer.subscription.deleted' || event.type === 'invoice.payment_failed') {
@@ -137,7 +135,7 @@ function crearWebhookStripe(ChoferModel) {
         if (subId) {
           await ChoferModel.findOneAndUpdate(
             { stripeSubscriptionId: subId },
-            { pausado: true, aprobado: false, disponible: false }
+            { pausado: true, disponible: false }
           );
         }
       }
