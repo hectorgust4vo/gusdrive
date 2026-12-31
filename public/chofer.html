@@ -236,11 +236,14 @@
       }
     }
 
-    function iniciarMapa() {
-      if (map) return;
+        function iniciarMapa() {
+      if (map) { map.invalidateSize(); return; }
       map = L.map('map').setView([miLat, miLng], 14);
-      const urlMapa = ['https://', '{s}.basemaps.', 'cartocdn', '.com/dark_all/{z}/{x}/{y}{r}.png'].join('');
-      L.tileLayer(urlMapa, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+      const urlOsm = 'https://' + 'tile.' + 'openstreetmap' + '.org/{z}/{x}/{y}.png';
+      L.tileLayer(urlOsm, {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
       marcadorYo = L.marker([miLat, miLng]).addTo(map).bindPopup('Mi Taxi');
 
       if (navigator.geolocation) {
@@ -248,6 +251,7 @@
           miLat = pos.coords.latitude;
           miLng = pos.coords.longitude;
           marcadorYo.setLatLng([miLat, miLng]);
+          map.panTo([miLat, miLng]);
           if (disponible && choferActual) {
             socket.emit('actualizar_ubicacion_chofer', {
               idChofer: choferActual.idChofer,
@@ -259,6 +263,7 @@
         }, () => {}, { enableHighAccuracy: true });
       }
     }
+
     function toggleDisponible() {
       if (!choferActual || !choferActual.aprobado || choferActual.pausado) {
         return abrirModalPlanes();
