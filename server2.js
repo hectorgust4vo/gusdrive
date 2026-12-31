@@ -91,7 +91,6 @@ app.get('/api/viajes/:idViaje', async (req, res) => {
 app.get('/rastreo/:idViaje', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'rastreo.html'));
 });
-
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || '';
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID || '';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -100,6 +99,14 @@ const MODO_SIMULADOR = String(process.env.MODO_SIMULADOR || 'false').toLowerCase
 
 function formatearMarca(txt) {
   return String(txt || '').replace(/GusDrive(?!\s*🚕)/g, 'GusDrive 🚕');
+}
+
+function getTgUrl(metodo) {
+  return ['https://', 'api.', 'telegram.org/bot', TELEGRAM_BOT_TOKEN, '/', metodo].join('');
+}
+
+function getWaUrl() {
+  return ['https://', 'graph.', 'https://facebook.com', PHONE_NUMBER_ID, '/messages'].join('');
 }
 
 async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) {
@@ -114,12 +121,12 @@ async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) 
       if (botones.length > 0) {
         payload.reply_markup = { inline_keyboard: botones.map(b => [{ text: b.title, callback_data: b.id }]) };
       }
-      await axios.post(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, payload);
+      await axios.post(getTgUrl('sendMessage'), payload);
     } else if (WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
       let telWa = String(destinoId).replace(/\D/g, '');
       if (telWa.startsWith('521') && telWa.length === 13) telWa = '52' + telWa.slice(3);
       if (botones.length > 0) {
-        await axios.post(`https://facebook.com{PHONE_NUMBER_ID}/messages`, {
+        await axios.post(getWaUrl(), {
           messaging_product: 'whatsapp',
           to: telWa,
           type: 'interactive',
@@ -135,7 +142,7 @@ async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) 
           }
         }, { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` } });
       } else {
-        await axios.post(`https://facebook.com{PHONE_NUMBER_ID}/messages`, {
+        await axios.post(getWaUrl(), {
           messaging_product: 'whatsapp',
           to: telWa,
           type: 'text',
@@ -147,6 +154,7 @@ async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) 
     console.error(`Error enviando mensaje (${plataforma}):`, err.response?.data || err.message);
   }
 }
+
 const sesiones = {};
 const ofertasPendientes = {};
 
@@ -173,7 +181,6 @@ async function extraerCoordenadasTexto(texto) {
   }
   return null;
 }
-
 async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, contenido) {
   const key = `${plataforma}:${userId}`;
   await Pasajero.findOneAndUpdate(
@@ -280,6 +287,7 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
     return lanzarOfertaViaje(sesion, monto, 'Oferta directa');
   }
 }
+
 async function lanzarOfertaViaje(sesion, monto, tipoTarifa) {
   const idViaje = 'VJ-' + Date.now();
   const oferta = {
@@ -296,7 +304,6 @@ async function lanzarOfertaViaje(sesion, monto, tipoTarifa) {
     `🔎 Buscando taxis disponibles en GusDrive 🚕...\nTe avisaré en cuanto un conductor acepte tu viaje.`
   );
 }
-
 app.get('/webhook', (req, res) => {
   const verifyToken = process.env.VERIFY_TOKEN || 'gusdrive_verify_2026';
   if (req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === verifyToken) {
@@ -331,7 +338,7 @@ app.post('/telegram-webhook', async (req, res) => {
     if (upd.callback_query) {
       const cq = upd.callback_query;
       const nombre = [cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(' ') || 'Pasajero';
-      await axios.post(`https://telegram.org{TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, { callback_query_id: cq.id }).catch(() => {});
+      await axios.post(getTgUrl('answerCallbackQuery'), { callback_query_id: cq.id }).catch(() => {});
       await procesarEntradaBot('telegram', String(cq.from.id), nombre, 'boton', cq.data);
       return;
     }
@@ -450,7 +457,7 @@ server.listen(PORT, async () => {
   console.log(`🚀 Servidor GusDrive activo en puerto ${PORT}`);
   if (TELEGRAM_BOT_TOKEN) {
     try {
-      await axios.post(`https://telegram.org{TELEGRAM_BOT_TOKEN}/setWebhook`, {
+      await axios.post(getTgUrl('setWebhook'), {
         url: `${DOMINIO}/telegram-webhook`
       });
       console.log(`✅ Webhook de Telegram registrado en ${DOMINIO}/telegram-webhook`);
