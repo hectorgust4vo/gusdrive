@@ -89,7 +89,7 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
   router.post('/api/admin/choferes/aprobar', async (req, res) => {
     try {
       const idChofer = req.body.id || req.body.idChofer;
-      await Chofer.updateOne({ idChofer }, { $set: { aprobado: true, pausado: false } });
+      await Chofer.updateOne({ idChofer }, { $set: { aprobado: true } });
       io.emit('estado_chofer_actualizado', { idChofer, aprobado: true });
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -102,11 +102,10 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
       await Chofer.updateOne({ idChofer }, {
         $set: {
           pausado: pausar,
-          aprobado: !pausar,
           disponible: pausar ? false : undefined
         }
       });
-      io.emit('estado_chofer_actualizado', { idChofer, aprobado: !pausar });
+      io.emit('estado_chofer_actualizado', { idChofer, aprobado: true, pausado: pausar });
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
