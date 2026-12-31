@@ -287,11 +287,11 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
       `📏 Distancia aprox: *${dist} km*\n💰 Tarifa sugerida: *$${sugerida} MXN*\n\nElige cómo quieres viajar o escribe otro monto:`,
       [
         { id: `OFERTA_${sugerida}`, title: `Aceptar $${sugerida}` },
-        { id: `OFERTA_${sugerida + 10}`, title: `Ofrecer $${sugerida + 10}` },
         { id: 'OFERTA_TAXIMETRO', title: 'Con taxímetro' }
       ]
     );
   }
+
 
   if (sesion.paso === 'esperando_tarifa') {
     if (tipo === 'boton' && contenido === 'OFERTA_TAXIMETRO') return lanzarOfertaViaje(sesion, 0, 'Taxímetro');
