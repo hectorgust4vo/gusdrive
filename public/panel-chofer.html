@@ -242,20 +242,14 @@
       alert('Contraoferta enviada al pasajero');
     }
 
-    socket.on('viaje_tomado', (data) => {
+      socket.on('viaje_tomado', (data) => {
       const el = document.getElementById('sol-' + data.idViaje);
       if (el) el.remove();
       if (choferActual && data.idChofer === choferActual.idChofer) {
-        viajeActivo = data.viaje;
-        socket.emit('unirse_viaje', viajeActivo.idViaje);
-        document.getElementById('zonaViajeActivo').classList.remove('hidden');
-        document.getElementById('infoViajeActivo').innerHTML = [
-          '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
-          '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
-          '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
-        ].join('');
+        mostrarTarjetaViajeActivo(data.viaje);
       }
     });
+
 
     function enviarChat() {
       const inp = document.getElementById('chatInput');
