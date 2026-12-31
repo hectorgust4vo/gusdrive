@@ -78,7 +78,6 @@ app.post('/api/choferes/registro', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-
 app.get('/api/choferes/:idChofer', async (req, res) => {
   try {
     const ch = await Chofer.findOne({ idChofer: req.params.idChofer });
@@ -96,7 +95,6 @@ app.get('/api/choferes/:idChofer/viaje-activo', async (req, res) => {
     res.json({ ok: true, viaje: v || null });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
-
 
 app.get('/api/viajes/:idViaje', async (req, res) => {
   try {
@@ -212,7 +210,21 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
     { upsert: true }
   );
 
-   if (!sesiones[key] || (tipo === 'texto' && /^(hola|inicio|pedir|taxi|menu|cancelar)$/i.test(contenido.trim()))) {
+  const sesion = sesiones[key];
+
+  // Si ya está en viaje activo, cualquier texto (incluso "Hola") va al chat del chofer
+  if (sesion && sesion.paso === 'en_viaje' && tipo === 'texto' && !/^(cancelar|reiniciar)$/i.test(contenido.trim())) {
+    const viaje = await Viaje.findOne({ idViaje: sesion.idViaje });
+    if (viaje && viaje.estado !== 'finalizado' && viaje.estado !== 'cancelado') {
+      viaje.mensajesChat.push({ remitente: 'pasajero', texto: contenido });
+      await viaje.save();
+      io.to(viaje.idViaje).emit('nuevo_mensaje_chat', { idViaje: viaje.idViaje, remitente: 'pasajero', texto: contenido });
+      return;
+    }
+  }
+
+  // Saludo e inicio de flujo
+  if (!sesiones[key] || (tipo === 'texto' && /^(hola|inicio|pedir|taxi|menu|cancelar|reiniciar)$/i.test(contenido.trim()))) {
     sesiones[key] = { paso: 'esperando_origen', plataforma, userId, nombre: nombreUsuario || 'Pasajero' };
     const urlTerminos = DOMINIO + '/terminos.html';
     const urlPrivacidad = DOMINIO + '/privacidad.html';
@@ -221,19 +233,6 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
       `Al continuar y compartir tu ubicación, aceptas nuestros Términos y Condiciones disponible en: ${urlTerminos} y nuestro Aviso de Privacidad disponible en: ${urlPrivacidad}\n\n` +
       `📍 Por favor mándame tu ubicación actual usando el clip -> Ubicación -> Enviar mi ubicación actual.`
     );
-  }
-
-
-  const sesion = sesiones[key];
-
-  if (sesion.paso === 'en_viaje' && tipo === 'texto') {
-    const viaje = await Viaje.findOne({ idViaje: sesion.idViaje });
-    if (viaje && viaje.estado !== 'finalizado' && viaje.estado !== 'cancelado') {
-      viaje.mensajesChat.push({ remitente: 'pasajero', texto: contenido });
-      await viaje.save();
-      io.to(viaje.idViaje).emit('nuevo_mensaje_chat', { idViaje: viaje.idViaje, remitente: 'pasajero', texto: contenido });
-      return;
-    }
   }
 
   if (tipo === 'boton' && contenido.startsWith('ACEPTAR_CONTRA_')) {
@@ -250,7 +249,7 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
       origen: oferta.origen, destino: oferta.destino, distanciaKm: oferta.distanciaKm,
       tarifaAcordada: monto, tipoTarifa: 'Contraoferta', pinAbordaje: pin, estado: 'aceptado',
       idChofer: chofer.idChofer, nombreChofer: chofer.nombre, telefonoChofer: chofer.telefono,
-      vehiculoChofer: chofer.vehiculo, placasChofer: chofer.placas, economicoChofer: chofer.numeroEconomico,
+      vehiculoChofer: chofer.vehiculo, placasChofer: chofer.placas,
       fotoChofer: chofer.fotoChofer || ''
     });
     sesion.paso = 'en_viaje';
@@ -258,7 +257,7 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
     io.emit('viaje_tomado', { idViaje, idChofer: chofer.idChofer, viaje });
     return enviarMensajeUsuario(plataforma, userId,
       `✅ *¡Contraoferta aceptada por $${monto} MXN!*\n\n` +
-      `🚕 *Unidad:* ${chofer.vehiculo} (Eco: ${chofer.numeroEconomico})\n` +
+      `🚕 *Unidad:* ${chofer.vehiculo}\n` +
       `🪪 *Placas:* ${chofer.placas}\n` +
       `👤 *Conductor:* ${chofer.nombre}\n` +
       `🔐 *PIN de abordaje:* *${pin}*\n\n` +
@@ -302,7 +301,6 @@ async function procesarEntradaBot(plataforma, userId, nombreUsuario, tipo, conte
       ]
     );
   }
-
 
   if (sesion.paso === 'esperando_tarifa') {
     if (tipo === 'boton' && contenido === 'OFERTA_TAXIMETRO') return lanzarOfertaViaje(sesion, 0, 'Taxímetro');
@@ -411,7 +409,7 @@ io.on('connection', (socket) => {
         tarifaAcordada: oferta.tarifaAcordada, tipoTarifa: oferta.tipoTarifa,
         pinAbordaje: pin, estado: 'aceptado',
         idChofer: chofer.idChofer, nombreChofer: chofer.nombre, telefonoChofer: chofer.telefono,
-        vehiculoChofer: chofer.vehiculo, placasChofer: chofer.placas, economicoChofer: chofer.numeroEconomico,
+        vehiculoChofer: chofer.vehiculo, placasChofer: chofer.placas,
         fotoChofer: chofer.fotoChofer || ''
       });
       const key = `${oferta.plataforma}:${oferta.pasajeroId}`;
@@ -419,7 +417,7 @@ io.on('connection', (socket) => {
       io.emit('viaje_tomado', { idViaje, idChofer: chofer.idChofer, viaje });
       await enviarMensajeUsuario(oferta.plataforma, oferta.pasajeroId,
         `✅ *¡Taxi asignado en GusDrive 🚕!*\n\n` +
-        `🚕 *Unidad:* ${chofer.vehiculo} (Eco: ${chofer.numeroEconomico})\n` +
+        `🚕 *Unidad:* ${chofer.vehiculo}\n` +
         `🪪 *Placas:* ${chofer.placas}\n` +
         `👤 *Conductor:* ${chofer.nombre}\n` +
         `🔐 *PIN de abordaje:* *${pin}*\n\n` +
@@ -433,7 +431,7 @@ io.on('connection', (socket) => {
       const { idViaje, idChofer } = data;
       const monto = Number(data.nuevoMonto || data.monto);
       const oferta = ofertasPendientes[idViaje];
-      const chofer = await Chofer.findOne({ idChofer }).select('nombre vehiculo numeroEconomico');
+      const chofer = await Chofer.findOne({ idChofer }).select('nombre vehiculo');
       if (!oferta || !chofer || !monto) return;
       await enviarMensajeUsuario(oferta.plataforma, oferta.pasajeroId,
         `💰 *Contraoferta de conductor GusDrive 🚕*\n` +
@@ -445,8 +443,7 @@ io.on('connection', (socket) => {
       );
     } catch (e) { console.error('Error contraoferta:', e.message); }
   });
-
-    socket.on('mensaje_chat_chofer', async (data) => {
+  socket.on('mensaje_chat_chofer', async (data) => {
     try {
       const { idViaje, texto } = data;
       const viaje = await Viaje.findOne({ idViaje });
@@ -456,9 +453,8 @@ io.on('connection', (socket) => {
       io.to(idViaje).emit('nuevo_mensaje_chat', { idViaje, remitente: 'chofer', texto });
       await enviarMensajeUsuario(viaje.plataforma, viaje.pasajeroId, `🚕 *Conductor:* ${texto}`);
     } catch (e) { console.error('Error chat chofer:', e.message); }
-  }); // <-- AQUÍ TERMINA mensaje_chat_chofer
+  });
 
-  // <-- Y AQUÍ EMPIEZA EL NUEVO (AFUERA):
   socket.on('mensaje_chat_pasajero_web', async (data) => {
     try {
       const { idViaje, texto } = data;
@@ -523,3 +519,5 @@ server.listen(PORT, async () => {
     } catch (e) { console.error('⚠️ Error registrando webhook Telegram:', e.message); }
   }
 });
+
+
