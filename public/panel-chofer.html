@@ -77,9 +77,12 @@
         <input id="chatInput" placeholder="Mensaje al pasajero..." style="margin:0" />
         <button class="btn-primary" style="width:auto;margin:0;padding:0 16px" onclick="enviarChat()">Enviar</button>
       </div>
-      <div style="display:flex;gap:10px;margin-top:10px">
-        <button class="btn-amber" style="margin:0" onclick="cambiarEstadoViaje('iniciar_viaje')">▶️ Pasajero a bordo</button>
-        <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Finalizar viaje</button>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+        <button id="btnLlego" class="btn-primary" style="margin:0" onclick="confirmarLlegada()">📍 Ya llegué por el pasajero</button>
+        <div style="display:flex;gap:10px">
+          <button id="btnIniciar" class="btn-amber" style="margin:0" onclick="cambiarEstadoViaje('iniciar_viaje')">▶️ Pasajero a bordo</button>
+          <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Llegué al destino / Finalizar</button>
+        </div>
       </div>
     </div>
 
@@ -269,13 +272,36 @@
       box.scrollTop = box.scrollHeight;
     });
 
+    function confirmarLlegada() {
+      if (!viajeActivo) return;
+      socket.emit('chofer_llego', { idViaje: viajeActivo.idViaje });
+      const btn = document.getElementById('btnLlego');
+      btn.textContent = '✅ Pasajero avisado (Espera 2 min)';
+      btn.disabled = true;
+      btn.style.opacity = '0.7';
+    }
+
     function cambiarEstadoViaje(evento) {
       if (!viajeActivo) return;
       socket.emit(evento, { idViaje: viajeActivo.idViaje });
+      if (evento === 'iniciar_viaje') {
+        const btnIni = document.getElementById('btnIniciar');
+        btnIni.textContent = '🛣️ En ruta al destino...';
+        btnIni.disabled = true;
+        btnIni.style.opacity = '0.7';
+      }
       if (evento === 'finalizar_viaje') {
         viajeActivo = null;
         document.getElementById('zonaViajeActivo').classList.add('hidden');
         document.getElementById('chatMensajes').innerHTML = '';
+        const bLlego = document.getElementById('btnLlego');
+        bLlego.textContent = '📍 Ya llegué por el pasajero';
+        bLlego.disabled = false;
+        bLlego.style.opacity = '1';
+        const bIni = document.getElementById('btnIniciar');
+        bIni.textContent = '▶️ Pasajero a bordo';
+        bIni.disabled = false;
+        bIni.style.opacity = '1';
       }
     }
 
