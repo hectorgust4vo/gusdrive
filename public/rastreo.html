@@ -150,16 +150,14 @@
       box.scrollTop = box.scrollHeight;
     });
 
-    function enviarMensaje() {
+       function enviarMensaje() {
       const inp = document.getElementById('chatInput');
       const texto = inp.value.trim();
       if (!texto) return;
-      // Nota: El pasajero también puede responder desde su chat de WhatsApp/Telegram
-      const box = document.getElementById('chatMensajes');
-      box.innerHTML += `<div><strong>Tú:</strong> ${texto}</div>`;
-      box.scrollTop = box.scrollHeight;
+      socket.emit('mensaje_chat_pasajero_web', { idViaje, texto });
       inp.value = '';
     }
+
 
     window.addEventListener('DOMContentLoaded', cargarViaje);
   </script>
