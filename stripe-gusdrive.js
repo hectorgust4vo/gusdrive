@@ -7,14 +7,21 @@ if (process.env.STRIPE_SECRET_KEY) {
 }
 
 const PLANES_STRIPE = {
-  semanal: { priceId: process.env.STRIPE_PRICE_SEMANAL, nombre: 'Suscripción Semanal ($249 MXN)' },
-  quincenal: { priceId: process.env.STRIPE_PRICE_QUINCENAL, nombre: 'Suscripción Quincenal ($449 MXN)' },
-  mensual: { priceId: process.env.STRIPE_PRICE_MENSUAL, nombre: 'Suscripción Mensual ($849 MXN)' },
-  bimestral: { priceId: process.env.STRIPE_PRICE_BIMESTRAL, nombre: 'Suscripción Bimestral ($1,449 MXN)' },
-  trimestral: { priceId: process.env.STRIPE_PRICE_TRIMESTRAL, nombre: 'Suscripción 3 Meses ($2,449 MXN)' },
-  semestral: { priceId: process.env.STRIPE_PRICE_SEMESTRAL, nombre: 'Suscripción 6 Meses ($4,449 MXN)' },
-  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, nombre: 'Suscripción Anual ($7,490 MXN)' }
+  semanal: { priceId: process.env.STRIPE_PRICE_SEMANAL, dias: 7, nombre: 'Suscripción Semanal ($249 MXN)' },
+  quincenal: { priceId: process.env.STRIPE_PRICE_QUINCENAL, dias: 15, nombre: 'Suscripción Quincenal ($449 MXN)' },
+  mensual: { priceId: process.env.STRIPE_PRICE_MENSUAL, dias: 30, nombre: 'Suscripción Mensual ($849 MXN)' },
+  bimestral: { priceId: process.env.STRIPE_PRICE_BIMESTRAL, dias: 60, nombre: 'Suscripción Bimestral ($1,449 MXN)' },
+  trimestral: { priceId: process.env.STRIPE_PRICE_TRIMESTRAL, dias: 90, nombre: 'Suscripción 3 Meses ($2,449 MXN)' },
+  semestral: { priceId: process.env.STRIPE_PRICE_SEMESTRAL, dias: 180, nombre: 'Suscripción 6 Meses ($4,449 MXN)' },
+  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, dias: 365, nombre: 'Suscripción Anual ($7,490 MXN)' }
 };
+
+function calcularFechaVencimiento(plan) {
+  const dias = (PLANES_STRIPE[plan] && PLANES_STRIPE[plan].dias) || 7;
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() + dias);
+  return fecha;
+}
 
 router.post('/api/stripe/crear-sesion', async (req, res) => {
   try {
@@ -57,6 +64,7 @@ router.post('/api/stripe/confirmar-pago', async (req, res) => {
       const plan = session.metadata?.plan || 'semanal';
       if (idChofer) {
         const { Chofer } = require('./models');
+        const vence = calcularFechaVencimiento(plan);
         const chofer = await Chofer.findOneAndUpdate(
           { idChofer },
           {
@@ -65,7 +73,8 @@ router.post('/api/stripe/confirmar-pago', async (req, res) => {
               pausado: false,
               stripeCustomerId: session.customer || '',
               stripeSubscriptionId: session.subscription || '',
-              planSuscripcion: plan
+              planSuscripcion: plan,
+              suscripcionActivaHasta: vence
             }
           },
           { new: true }
@@ -100,6 +109,7 @@ function crearWebhookStripe(ChoferModel) {
         const idChofer = meta.idChofer;
         const plan = meta.plan || 'semanal';
         const subId = obj.subscription || (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.subscription) || '';
+        const vence = calcularFechaVencimiento(plan);
 
         if (idChofer) {
           await ChoferModel.findOneAndUpdate(
@@ -109,13 +119,16 @@ function crearWebhookStripe(ChoferModel) {
               aprobado: true,
               stripeCustomerId: obj.customer || '',
               stripeSubscriptionId: subId,
-              planSuscripcion: plan
+              planSuscripcion: plan,
+              suscripcionActivaHasta: vence
             }
           );
         } else if (subId) {
+          const chExistente = await ChoferModel.findOne({ stripeSubscriptionId: subId });
+          const venceRenov = calcularFechaVencimiento(chExistente?.planSuscripcion || plan);
           await ChoferModel.findOneAndUpdate(
             { stripeSubscriptionId: subId },
-            { pausado: false, aprobado: true }
+            { pausado: false, aprobado: true, suscripcionActivaHasta: venceRenov }
           );
         }
       } else if (event.type === 'customer.subscription.deleted' || event.type === 'invoice.payment_failed') {
