@@ -75,6 +75,7 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
           fechaSolicitud: obj.fechaSolicitud || obj.fechaCreacion || new Date(),
           modalidad: obj.modalidad || (String(obj.tipoTarifa || '').toUpperCase().includes('TAXI') ? 'TAXIMETRO' : 'OFERTA'),
           oferta: obj.oferta !== undefined ? obj.oferta : (obj.tarifaAcordada || 0),
+          pasajeroId: pasajeroTelLimpio,
           pasajeroTelefono: pasajeroTelLimpio,
           choferNombre: obj.choferNombre || obj.nombreChofer || 'Sin asignar',
           placas: obj.placas || obj.placasChofer || '---',
