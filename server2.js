@@ -432,7 +432,7 @@ io.on('connection', (socket) => {
     } catch (e) { console.error('Error contraoferta:', e.message); }
   });
 
-  socket.on('mensaje_chat_chofer', async (data) => {
+    socket.on('mensaje_chat_chofer', async (data) => {
     try {
       const { idViaje, texto } = data;
       const viaje = await Viaje.findOne({ idViaje });
@@ -442,7 +442,20 @@ io.on('connection', (socket) => {
       io.to(idViaje).emit('nuevo_mensaje_chat', { idViaje, remitente: 'chofer', texto });
       await enviarMensajeUsuario(viaje.plataforma, viaje.pasajeroId, `🚕 *Conductor:* ${texto}`);
     } catch (e) { console.error('Error chat chofer:', e.message); }
+  }); // <-- AQUÍ TERMINA mensaje_chat_chofer
+
+  // <-- Y AQUÍ EMPIEZA EL NUEVO (AFUERA):
+  socket.on('mensaje_chat_pasajero_web', async (data) => {
+    try {
+      const { idViaje, texto } = data;
+      const viaje = await Viaje.findOne({ idViaje });
+      if (!viaje) return;
+      viaje.mensajesChat.push({ remitente: 'pasajero', texto });
+      await viaje.save();
+      io.to(idViaje).emit('nuevo_mensaje_chat', { idViaje, remitente: 'pasajero', texto });
+    } catch (e) { console.error('Error chat pasajero web:', e.message); }
   });
+
   socket.on('chofer_llego', async (data) => {
     try {
       const viaje = await Viaje.findOneAndUpdate(
