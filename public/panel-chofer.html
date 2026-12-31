@@ -79,10 +79,11 @@
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
         <button id="btnLlego" class="btn-primary" style="margin:0" onclick="confirmarLlegada()">📍 Ya llegué por el pasajero</button>
-        <div style="display:flex;gap:10px">
+        <div id="boxPinValidar" style="display:flex;gap:8px">
+          <input id="inputPinAbordaje" type="tel" maxlength="4" inputmode="numeric" placeholder="PIN (4 dígitos)" style="margin:0;max-width:145px;text-align:center;font-weight:700;letter-spacing:2px" />
           <button id="btnIniciar" class="btn-amber" style="margin:0" onclick="cambiarEstadoViaje('iniciar_viaje')">▶️ Pasajero a bordo</button>
-          <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Llegué al destino / Finalizar</button>
         </div>
+        <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Llegué al destino / Finalizar</button>
       </div>
     </div>
 
@@ -198,7 +199,6 @@
       localStorage.removeItem('gus_chofer_id');
       window.location.replace('/chofer.html');
     }
-
     socket.on('estado_chofer_actualizado', (data) => {
       if (choferActual && data.idChofer === choferActual.idChofer) {
         choferActual.aprobado = data.aprobado;
@@ -242,14 +242,45 @@
       alert('Contraoferta enviada al pasajero');
     }
 
-      socket.on('viaje_tomado', (data) => {
+    function mostrarTarjetaViajeActivo(v) {
+      viajeActivo = v;
+      socket.emit('unirse_viaje', viajeActivo.idViaje);
+      document.getElementById('zonaViajeActivo').classList.remove('hidden');
+      document.getElementById('infoViajeActivo').innerHTML = [
+        '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
+        '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
+        '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
+      ].join('');
+
+      const box = document.getElementById('chatMensajes');
+      box.innerHTML = '';
+      (viajeActivo.mensajesChat || []).forEach(m => {
+        box.innerHTML += '<div><strong>' + (m.remitente === 'chofer' ? 'Tú' : 'Pasajero') + ':</strong> ' + m.texto + '</div>';
+      });
+      box.scrollTop = box.scrollHeight;
+
+      if (viajeActivo.estado === 'chofer_en_punto' || viajeActivo.estado === 'en_curso') {
+        const bLlego = document.getElementById('btnLlego');
+        bLlego.textContent = '✅ Pasajero avisado (Espera 2 min)';
+        bLlego.disabled = true;
+        bLlego.style.opacity = '0.7';
+      }
+      if (viajeActivo.estado === 'en_curso') {
+        document.getElementById('inputPinAbordaje').classList.add('hidden');
+        const bIni = document.getElementById('btnIniciar');
+        bIni.textContent = '🛣️ En ruta al destino...';
+        bIni.disabled = true;
+        bIni.style.opacity = '0.7';
+      }
+    }
+
+    socket.on('viaje_tomado', (data) => {
       const el = document.getElementById('sol-' + data.idViaje);
       if (el) el.remove();
       if (choferActual && data.idChofer === choferActual.idChofer) {
         mostrarTarjetaViajeActivo(data.viaje);
       }
     });
-
 
     function enviarChat() {
       const inp = document.getElementById('chatInput');
@@ -277,14 +308,21 @@
 
     function cambiarEstadoViaje(evento) {
       if (!viajeActivo) return;
-      socket.emit(evento, { idViaje: viajeActivo.idViaje });
       if (evento === 'iniciar_viaje') {
+        const pinEscrito = document.getElementById('inputPinAbordaje').value.trim();
+        if (pinEscrito !== String(viajeActivo.pinAbordaje)) {
+          return alert('⚠️ PIN de abordaje incorrecto. Pídeselo al pasajero antes de iniciar.');
+        }
+        socket.emit('iniciar_viaje', { idViaje: viajeActivo.idViaje });
+        document.getElementById('inputPinAbordaje').classList.add('hidden');
         const btnIni = document.getElementById('btnIniciar');
         btnIni.textContent = '🛣️ En ruta al destino...';
         btnIni.disabled = true;
         btnIni.style.opacity = '0.7';
+        return;
       }
       if (evento === 'finalizar_viaje') {
+        socket.emit('finalizar_viaje', { idViaje: viajeActivo.idViaje });
         viajeActivo = null;
         document.getElementById('zonaViajeActivo').classList.add('hidden');
         document.getElementById('chatMensajes').innerHTML = '';
@@ -292,41 +330,13 @@
         bLlego.textContent = '📍 Ya llegué por el pasajero';
         bLlego.disabled = false;
         bLlego.style.opacity = '1';
+        const inpPin = document.getElementById('inputPinAbordaje');
+        inpPin.value = '';
+        inpPin.classList.remove('hidden');
         const bIni = document.getElementById('btnIniciar');
         bIni.textContent = '▶️ Pasajero a bordo';
         bIni.disabled = false;
         bIni.style.opacity = '1';
-      }
-    }
-
-       function mostrarTarjetaViajeActivo(v) {
-      viajeActivo = v;
-      socket.emit('unirse_viaje', viajeActivo.idViaje);
-      document.getElementById('zonaViajeActivo').classList.remove('hidden');
-      document.getElementById('infoViajeActivo').innerHTML = [
-        '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
-        '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
-        '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
-      ].join('');
-
-      const box = document.getElementById('chatMensajes');
-      box.innerHTML = '';
-      (viajeActivo.mensajesChat || []).forEach(m => {
-        box.innerHTML += '<div><strong>' + (m.remitente === 'chofer' ? 'Tú' : 'Pasajero') + ':</strong> ' + m.texto + '</div>';
-      });
-      box.scrollTop = box.scrollHeight;
-
-      if (viajeActivo.estado === 'chofer_en_punto' || viajeActivo.estado === 'en_curso') {
-        const bLlego = document.getElementById('btnLlego');
-        bLlego.textContent = '✅ Pasajero avisado (Espera 2 min)';
-        bLlego.disabled = true;
-        bLlego.style.opacity = '0.7';
-      }
-      if (viajeActivo.estado === 'en_curso') {
-        const bIni = document.getElementById('btnIniciar');
-        bIni.textContent = '🛣️ En ruta al destino...';
-        bIni.disabled = true;
-        bIni.style.opacity = '0.7';
       }
     }
 
@@ -344,14 +354,12 @@
         actualizarBadgeEstado(ch);
         iniciarMapa();
 
-        // 1) Si ya tenía un viaje en curso, lo restaura en pantalla al instante
         const resViaje = await fetch('/api/choferes/' + savedId + '/viaje-activo');
         if (resViaje.ok) {
           const dataV = await resViaje.json();
           if (dataV.viaje) mostrarTarjetaViajeActivo(dataV.viaje);
         }
 
-        // 2) Si estaba conectado antes de recargar, vuelve a pedir las solicitudes pendientes
         if (ch.disponible && ch.aprobado && !ch.pausado) {
           disponible = true;
           const btn = document.getElementById('btnToggleDisp');
@@ -361,7 +369,7 @@
         }
       } catch (_) {}
     });
-
   </script>
 </body>
 </html>
+
