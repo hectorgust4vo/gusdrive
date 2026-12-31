@@ -34,17 +34,50 @@ router.post('/api/stripe/crear-sesion', async (req, res) => {
       subscription_data: {
         metadata: { idChofer: String(idChofer), plan: String(plan) }
       },
-      success_url: `${dominio}/panel-chofer.html?pago=exitoso`,
-      cancel_url: `${dominio}/panel-chofer.html?pago=cancelado`
+      success_url: `${dominio}/suscripcion-chofer.html?pago=exitoso&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${dominio}/suscripcion-chofer.html?pago=cancelado`
     });
 
     res.json({ url: session.url });
-    } catch (err) {
+  } catch (err) {
     console.error('Error creando sesión Stripe:', err.message);
     res.status(500).json({ error: 'No se pudo iniciar el pago con Stripe.' });
   }
+});
 
+router.post('/api/stripe/confirmar-pago', async (req, res) => {
+  try {
+    if (!stripe) return res.status(500).json({ ok: false });
+    const { sessionId } = req.body;
+    if (!sessionId) return res.status(400).json({ ok: false });
 
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session && (session.payment_status === 'paid' || session.status === 'complete')) {
+      const idChofer = session.metadata?.idChofer;
+      const plan = session.metadata?.plan || 'semanal';
+      if (idChofer) {
+        const { Chofer } = require('./models');
+        const chofer = await Chofer.findOneAndUpdate(
+          { idChofer },
+          {
+            $set: {
+              aprobado: true,
+              pausado: false,
+              stripeCustomerId: session.customer || '',
+              stripeSubscriptionId: session.subscription || '',
+              planSuscripcion: plan
+            }
+          },
+          { new: true }
+        );
+        return res.json({ ok: true, idChofer, chofer });
+      }
+    }
+    res.json({ ok: false });
+  } catch (err) {
+    console.error('Error confirmando pago Stripe:', err.message);
+    res.status(500).json({ ok: false });
+  }
 });
 
 function crearWebhookStripe(ChoferModel) {
@@ -70,7 +103,7 @@ function crearWebhookStripe(ChoferModel) {
 
         if (idChofer) {
           await ChoferModel.findOneAndUpdate(
-            { idChofer: idChofer },
+            { idChofer },
             {
               pausado: false,
               aprobado: true,
@@ -79,13 +112,11 @@ function crearWebhookStripe(ChoferModel) {
               planSuscripcion: plan
             }
           );
-          console.log(`✅ Suscripción Stripe (${plan}) activada para chofer: ${idChofer}`);
         } else if (subId) {
           await ChoferModel.findOneAndUpdate(
             { stripeSubscriptionId: subId },
             { pausado: false, aprobado: true }
           );
-          console.log(`✅ Renovación Stripe activada para suscripción: ${subId}`);
         }
       } else if (event.type === 'customer.subscription.deleted' || event.type === 'invoice.payment_failed') {
         const obj = event.data.object;
@@ -95,7 +126,6 @@ function crearWebhookStripe(ChoferModel) {
             { stripeSubscriptionId: subId },
             { pausado: true, aprobado: false, disponible: false }
           );
-          console.log(`⏸️ Suscripción Stripe pausada por falta de pago/cancelación: ${subId}`);
         }
       }
 
