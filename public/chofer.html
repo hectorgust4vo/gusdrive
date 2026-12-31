@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GusDrive - Panel Conductor</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; }
+        
+        /* ACCESO Y REGISTRO */
+        #pantallaAcceso { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .card-acceso { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+        .logo-box { text-align: center; margin-bottom: 18px; }
+        .logo-box img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
+        .logo-box h1 { font-size: 22px; color: #38bdf8; }
+        .logo-box p { font-size: 13px; color: #94a3b8; }
+
+        .tabs-acceso { display: flex; background: #0f172a; border-radius: 10px; padding: 4px; margin-bottom: 18px; border: 1px solid #334155; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 14px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .tab-btn.activo { background: #2563eb; color: #fff; }
+
+        .campo { margin-bottom: 14px; }
+        .campo label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px; font-weight: 600; }
+        .campo input, .campo select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; outline: none; }
+        .campo input:focus { border-color: #38bdf8; }
+
+        .btn-primario { width: 100%; padding: 13px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 16px; cursor: pointer; margin-top: 6px; }
+        .btn-primario:active { opacity: 0.9; }
+        .btn-azul { background: #2563eb; color: #fff; }
+        .msg-error { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fca5a5; padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; display: none; text-align: center; }
+
+        .camara-box { border: 1px dashed #38bdf8; border-radius: 10px; padding: 12px; text-align: center; background: #0f172a; }
+        .camara-box img { max-width: 110px; max-height: 110px; border-radius: 10px; margin-top: 8px; display: none; object-fit: cover; margin-left: auto; margin-right: auto; }
+
+        /* PANEL PRINCIPAL */
+        #panelPrincipal { display: none; flex-direction: column; height: 100vh; }
+        .header-chofer { background: #1e293b; padding: 12px 16px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .perfil-info { display: flex; align-items: center; gap: 10px; }
+        .perfil-foto { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #38bdf8; background: #0f172a; }
+        .perfil-texto h2 { font-size: 15px; color: #f8fafc; line-height: 1.2; }
+        .perfil-texto span { font-size: 11px; color: #94a3b8; display: block; }
+
+        .acciones-header { display: flex; align-items: center; gap: 8px; }
+        .btn-mini { padding: 7px 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .btn-mini.stripe { border-color: #6366f1; color: #a5b4fc; background: rgba(99, 102, 241, 0.15); }
+
+        .barra-estado { background: #1e293b; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; }
+        .estado-pill { font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 20px; }
+        .estado-conectado { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+        .estado-desconectado { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+        .estado-pausado { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+
+        .banner-stripe { background: rgba(34, 197, 94, 0.2); border-bottom: 1px solid #22c55e; color: #86efac; padding: 10px 16px; font-size: 13px; text-align: center; display: none; }
+
+        #mapa { flex: 1; width: 100%; min-height: 220px; z-index: 1; }
+
+        /* CONTENEDOR INFERIOR (OFERTAS / VIAJE ACTIVO / PAUSA) */
+        .panel-inferior { background: #1e293b; border-top: 1px solid #334155; padding: 14px; max-height: 55vh; overflow-y: auto; z-index: 2; }
+        .tarjeta-oferta { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+        .oferta-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .oferta-precio { font-size: 20px; font-weight: 800; color: #4ade80; }
+        .oferta-dist { font-size: 12px; color: #94a3b8; background: #1e293b; padding: 4px 8px; border-radius: 6px; }
+        .oferta-ruta { font-size: 13px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
+        .botones-oferta { display: flex; gap: 8px; margin-bottom: 8px; }
+        .btn-aceptar { flex: 2; padding: 11px; border: none; border-radius: 8px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 14px; cursor: pointer; }
+        .btn-rechazar { flex: 1; padding: 11px; border: 1px solid #475569; border-radius: 8px; background: transparent; color: #cbd5e1; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .fila-contraoferta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; border-top: 1px solid #1e293b; padding-top: 8px; }
+        .btn-contra { padding: 7px 10px; border-radius: 8px; border: 1px solid #38bdf8; background: rgba(56, 189, 248, 0.12); color: #38bdf8; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .input-contra { width: 75px; padding: 7px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 13px; }
+
+        /* VIAJE ACTIVO Y CHAT */
+        .viaje-card { background: #0f172a; border: 1px solid #38bdf8; border-radius: 12px; padding: 14px; }
+        .chat-box { background: #1e293b; border-radius: 8px; padding: 10px; height: 120px; overflow-y: auto; margin: 10px 0; font-size: 13px; border: 1px solid #334155; }
+        .msg-item { margin-bottom: 6px; }
+        .msg-chofer { color: #38bdf8; text-align: right; }
+        .msg-pasajero { color: #f8fafc; text-align: left; }
+        .chat-input-row { display: flex; gap: 6px; }
+        .chat-input-row input { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 13px; }
+
+        /* MODAL SUSCRIPCIONES STRIPE */
+        .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+        .modal-card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto; }
+        .plan-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; }
+        .plan-info strong { display: block; font-size: 14px; color: #f8fafc; }
+        .plan-info span { font-size: 12px; color: #94a3b8; }
+        .btn-pagar-plan { padding: 8px 14px; border: none; border-radius: 8px; background: #6366f1; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA 1: ACCESO Y REGISTRO -->
+    <div id="pantallaAcceso">
+        <div class="card-acceso">
+            <div class="logo-box">
+                <img src="/logo.png" alt="GusDrive" onerror="this.style.display='none'">
+                <h1>GusDrive Conductor</h1>
+                <p>Durango y Zona Metropolitana de La Laguna</p>
+            </div>
+
+            <div class="tabs-acceso">
+                <button type="button" class="tab-btn activo" id="btnTabLogin">Ya tengo cuenta</button>
+                <button type="button" class="tab-btn" id="btnTabRegistro">Registrarme</button>
+            </div>
+
+            <div id="msgErrorAcceso" class="msg-error"></div>
+
+            <!-- FORMULARIO LOGIN -->
+            <div id="formLogin">
+                <div class="campo">
+                    <label>Teléfono Celular (10 dígitos)</label>
+                    <input type="tel" id="loginTelefono" placeholder="Ej. 8711234567" maxlength="10">
+                </div>
+                <div class="campo">
+                    <label>NIP de Acceso (4 dígitos)</label>
+                    <input type="password" id="loginNip" placeholder="••••" maxlength="4" inputmode="numeric">
+                </div>
+                <button type="button" class="btn-primario btn-azul" id="btnEntrarPanel">Entrar al Panel</button>
+            </div>
+
+            <!-- FORMULARIO REGISTRO -->
+            <div id="formRegistro" style="display:none;">
+                <div class="campo">
+                    <label>Nombre Completo</label>
+                    <input type="text" id="regNombre" placeholder="Ej. Juan Pérez">
+                </div>
+                <div class="campo">
+                    <label>Teléfono Celular (10 dígitos)</label>
+                    <input type="tel" id="regTelefono" placeholder="Ej. 8711234567" maxlength="10">
+                </div>
+                <div class="campo">
+                    <label>Crea un NIP de 4 dígitos</label>
+                    <input type="password" id="regNip" placeholder="Ej. 1234" maxlength="4" inputmode="numeric">
+                </div>
+                <div class="campo">
+                    <label>Vehículo (Marca, Modelo y Año)</label>
+                    <input type="text" id="regVehiculo" placeholder="Ej. Nissan March 2021">
+                </div>
+                <div class="campo">
+                    <label>Placas de Servicio Público</label>
+                    <input type="text" id="regPlacas" placeholder="Ej. A-123-DGO">
+                </div>
+                <div class="campo">
+                    <label>Número Económico</label>
+                    <input type="text" id="regEconomico" placeholder="Ej. 452">
+                </div>
+                <div class="campo">
+                    <label>🤳 Selfie de Perfil (Solo Cámara Frontal)</label>
+                    <div class="camara-box">
+                        <input type="file" id="inputSelfie" accept="image/*" capture="user" style="display:none;">
+                        <button type="button" class="btn-mini" id="btnTomarSelfie">Abrir Cámara Frontal</button>
+                        <img id="previewSelfie" alt="Selfie">
+                    </div>
+                </div>
+                <div class="campo">
+                    <label>📄 Foto de Tarjetón / QR Estatal</label>
+                    <div class="camara-box">
+                        <input type="file" id="inputQr" accept="image/*" style="display:none;">
+                        <button type="button" class="btn-mini" id="btnSubirQr">Seleccionar Foto del Tarjetón</button>
+                        <img id="previewQr" alt="QR Estatal">
+                    </div>
+                </div>
+                <button type="button" class="btn-primario" id="btnRegistrarChofer">Enviar Registro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 2: PANEL DEL CONDUCTOR -->
+    <div id="panelPrincipal">
+        <div id="bannerStripe" class="banner-stripe">✅ ¡Pago confirmado! Tu suscripción de GusDrive está activa.</div>
+
+        <div class="header-chofer">
+            <div class="perfil-info">
+                <img id="imgPerfilChofer" class="perfil-foto" src="/logo.png" alt="Perfil">
+                <div class="perfil-texto">
+                    <h2 id="txtNombreChofer">Conductor</h2>
+                    <span id="txtVehiculoChofer">Unidad • Placas</span>
+                    <span id="txtAntiguedadChofer"></span>
+                </div>
+            </div>
+            <div class="acciones-header">
+                <button type="button" class="btn-mini stripe" id="btnAbrirPlanes">💳 Suscripción</button>
+                <button type="button" class="btn-mini" id="btnCerrarSesion">Salir</button>
+            </div>
+        </div>
+
+        <div class="barra-estado">
+            <span id="pillEstado" class="estado-pill estado-desconectado">Desconectado</span>
+            <button type="button" class="btn-primario" id="btnToggleConexion" style="width:auto; padding:8px 16px; margin:0; font-size:14px;">Conectarme</button>
+        </div>
+
+        <div id="mapa"></div>
+
+        <div class="panel-inferior" id="contenedorInferior">
+            <div id="vistaPausado" style="display:none; text-align:center; padding:12px;">
+                <p style="color:#fbbf24; font-weight:700; margin-bottom:6px;">⚠️ Cuenta Pendiente o Suscripción Vencida</p>
+                <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">Activa o renueva tu suscripción semanal, quincenal, mensual o anual con tarjeta para recibir viajes al instante.</p>
+                <button type="button" class="btn-primario" id="btnPagarDesdePausa" style="background:#6366f1; color:#fff;">💳 Elegir Plan de Suscripción</button>
+            </div>
+
+            <div id="vistaEsperando" style="text-align:center; color:#94a3b8; font-size:14px; padding:18px 0;">
+                Conéctate para empezar a recibir solicitudes de pasajeros cercanos.
+            </div>
+
+            <div id="listaOfertas"></div>
+            <div id="vistaViajeActivo" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE 7 PLANES DE SUSCRIPCIÓN STRIPE -->
+    <div id="modalSuscripciones" class="modal-fondo">
+        <div class="modal-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 style="font-size:17px; color:#38bdf8;">💳 Suscripciones GusDrive</h3>
+                <button type="button" class="btn-mini" id="btnCerrarModalPlanes">✕</button>
+            </div>
+            <p style="font-size:12px; color:#94a3b8; margin-bottom:14px;">Elige tu plan de acceso al sistema. Tu cuenta se activa automáticamente al confirmar el pago con tarjeta.</p>
+            <div id="listaPlanesStripe"></div>
+        </div>
+    </div>
+
+    <!-- BLOQUE 1: ACCESO Y REGISTRO INDEPENDIENTE -->
+    <script>
+        var selfieBase64 = '';
+        var qrBase64 = '';
+        var choferActual = null;
+
+        function mostrarErrorAcceso(msg) {
+            var el = document.getElementById('msgErrorAcceso');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function ocultarErrorAcceso() {
+            document.getElementById('msgErrorAcceso').style.display = 'none';
+        }
+
+        document.getElementById('btnTabLogin').addEventListener('click', function() {
+            ocultarErrorAcceso();
+            this.classList.add('activo');
+            document.getElementById('btnTabRegistro').classList.remove('activo');
+            document.getElementById('formLogin').style.display = 'block';
+            document.getElementById('formRegistro').style.display = 'none';
+        });
+
+        document.getElementById('btnTabRegistro').addEventListener('click', function() {
+            ocultarErrorAcceso();
+            this.classList.add('activo');
+            document.getElementById('btnTabLogin').classList.remove('activo');
+            document.getElementById('formRegistro').style.display = 'block';
+            document.getElementById('formLogin').style.display = 'none';
+        });
+
+        function comprimirImagen(file, maxW, callback) {
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                var img = new Image();
+                img.onload = function() {
+                    var canvas = document.createElement('canvas');
+                    var scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    var ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    callback(canvas.toDataURL('image/jpeg', 0.75));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        document.getElementById('btnTomarSelfie').addEventListener('click', function() {
+            document.getElementById('inputSelfie').click();
+        });
+
+        document.getElementById('inputSelfie').addEventListener('change', function(e) {
+            if (e.target.files && e.target.files[0]) {
+                comprimirImagen(e.target.files[0], 450, function(b64) {
+                    selfieBase64 = b64;
+                    var prev = document.getElementById('previewSelfie');
+                    prev.src = b64;
+                    prev.style.display = 'block';
+                });
+            }
+        });
+
+        document.getElementById('btnSubirQr').addEventListener('click', function() {
+            document.getElementById('inputQr').click();
+        });
+
+        document.getElementById('inputQr').addEventListener('change', function(e) {
+            if (e.target.files && e.target.files[0]) {
+                comprimirImagen(e.target.files[0], 650, function(b64) {
+                    qrBase64 = b64;
+                    var prev = document.getElementById('previewQr');
+                    prev.src = b64;
+                    prev.style.display = 'block';
+                });
+            }
+        });
+
+        document.getElementById('btnEntrarPanel').addEventListener('click', function() {
+            ocultarErrorAcceso();
+            var tel = document.getElementById('loginTelefono').value.trim();
+            var nip = document.getElementById('loginNip').value.trim();
+            if (tel.length < 10 || nip.length < 4) {
+                mostrarErrorAcceso('Ingresa tu teléfono a 10 dígitos y tu NIP de 4 dígitos.');
+                return;
+            }
+            fetch('/api/choferes/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ telefono: tel, nip: nip })
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                if (!res.ok) {
+                    mostrarErrorAcceso(res.data.error || 'Datos incorrectos.');
+                    return;
+                }
+                localStorage.setItem('gusdrive_chofer_tel', res.data.telefono);
+                localStorage.setItem('gusdrive_chofer_nip', nip);
+                iniciarPanelChofer(res.data);
+            })
+            .catch(function() {
+                mostrarErrorAcceso('Error de conexión con el servidor.');
+            });
+        });
+
+        document.getElementById('btnRegistrarChofer').addEventListener('click', function() {
+            ocultarErrorAcceso();
+            var nombre = document.getElementById('regNombre').value.trim();
+            var telefono = document.getElementById('regTelefono').value.trim();
+            var nip = document.getElementById('regNip').value.trim();
+            var vehiculo = document.getElementById('regVehiculo').value.trim();
+            var placas = document.getElementById('regPlacas').value.trim().toUpperCase();
+            var economico = document.getElementById('regEconomico').value.trim();
+
+            if (!nombre || telefono.length < 10 || nip.length < 4 || !vehiculo || !placas) {
+                mostrarErrorAcceso('Completa todos los campos obligatorios.');
+                return;
+            }
+            if (!selfieBase64) {
+                mostrarErrorAcceso('Debes tomarte tu selfie de perfil con la cámara frontal.');
+                return;
+            }
+
+            fetch('/api/choferes/registro', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nombre: nombre,
+                    telefono: telefono,
+                    nip: nip,
+                    vehiculo: vehiculo,
+                    placas: placas,
+                    numeroEconomico: economico,
+                    fotoChofer: selfieBase64,
+                    qrEstatal: qrBase64
+                })
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                if (!res.ok) {
+                    mostrarErrorAcceso(res.data.error || 'No se pudo completar el registro.');
+                    return;
+                }
+                localStorage.setItem('gusdrive_chofer_tel', res.data.telefono);
+                localStorage.setItem('gusdrive_chofer_nip', nip);
+                iniciarPanelChofer(res.data);
+            })
+            .catch(function() {
+                mostrarErrorAcceso('Error de red al enviar registro.');
+            });
+        });
+    </script>
+
+    <!-- BLOQUE 2: MAPA, VIAJES, CHAT Y SUSCRIPCIONES STRIPE -->
+    <script>
+        var socket = null;
+        var mapa = null;
+        var marcadorChofer = null;
+        var conectado = false;
+        var watchId = null;
+        var miLat = 25.5428;
+        var miLng = -103.4068;
+        var viajeActivo = null;
+        var ofertasMap = {};
+
+        var PLANES_STRIPE = [
+            { id: 'semanal', nombre: 'Suscripción Semanal', detalle: '7 días de acceso continuo', precio: '$249 MXN' },
+            { id: 'quincenal', nombre: 'Suscripción Quincenal', detalle: '14 días de acceso continuo', precio: '$449 MXN' },
+            { id: 'mensual', nombre: 'Suscripción Mensual', detalle: '30 días de acceso continuo', precio: '$849 MXN' },
+            { id: 'bimestral', nombre: 'Suscripción Bimestral', detalle: '60 días de acceso continuo', precio: '$1,449 MXN' },
+            { id: 'trimestral', nombre: 'Suscripción 3 Meses', detalle: '90 días de acceso continuo', precio: '$2,449 MXN' },
+            { id: 'semestral', nombre: 'Suscripción 6 Meses', detalle: '180 días de acceso continuo', precio: '$4,449 MXN' },
+            { id: 'anual', nombre: 'Suscripción Anual', detalle: '365 días • Máximo ahorro', precio: '$7,490 MXN' }
+        ];
+
+        function iniciarPanelChofer(chofer) {
+            choferActual = chofer;
+            document.getElementById('pantallaAcceso').style.display = 'none';
+            document.getElementById('panelPrincipal').style.display = 'flex';
+
+            document.getElementById('txtNombreChofer').textContent = chofer.nombre;
+            document.getElementById('txtVehiculoChofer').textContent = (chofer.vehiculo || 'Taxi') + ' • ' + (chofer.placas || '');
+            if (chofer.fechaRegistro) {
+                var f = new Date(chofer.fechaRegistro);
+                document.getElementById('txtAntiguedadChofer').textContent = 'Alta: ' + f.toLocaleDateString('es-MX');
+            }
+            if (chofer.fotoChofer) {
+                document.getElementById('imgPerfilChofer').src = chofer.fotoChofer;
+            } else {
+                fetch('/api/choferes/' + encodeURIComponent(chofer.idChofer || chofer.telefono))
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (d && d.fotoChofer) {
+                            choferActual.fotoChofer = d.fotoChofer;
+                            document.getElementById('imgPerfilChofer').src = d.fotoChofer;
+                        }
+                    }).catch(function() {});
+            }
+
+            var params = new URLSearchParams(window.location.search);
+            if (params.get('pago') === 'exito') {
+                document.getElementById('bannerStripe').style.display = 'block';
+                window.history.replaceState({}, document.title, '/chofer.html');
+            }
+
+            actualizarEstadoCuentaUI();
+            inicializarMapa();
+            conectarSocket();
+        }
+
+        function actualizarEstadoCuentaUI() {
+            var pill = document.getElementById('pillEstado');
+            var btn = document.getElementById('btnToggleConexion');
+            var vistaPausa = document.getElementById('vistaPausado');
+
+            if (!choferActual || choferActual.estado !== 'aprobado') {
+                pill.className = 'estado-pill estado-pausado';
+                pill.textContent = 'Pausado / Sin Suscripción';
+                btn.style.display = 'none';
+                vistaPausa.style.display = 'block';
+                document.getElementById('vistaEsperando').style.display = 'none';
+            } else {
+                vistaPausa.style.display = 'none';
+                btn.style.display = 'inline-block';
+                if (conectado) {
+                    pill.className = 'estado-pill estado-conectado';
+                    pill.textContent = 'En Línea • Disponible';
+                    btn.textContent = 'Desconectarme';
+                    btn.style.background = '#ef4444';
+                    btn.style.color = '#fff';
+                } else {
+                    pill.className = 'estado-pill estado-desconectado';
+                    pill.textContent = 'Desconectado';
+                    btn.textContent = 'Conectarme';
+                    btn.style.background = '#22c55e';
+                    btn.style.color = '#052e16';
+                }
+            }
+        }
+
+        function inicializarMapa() {
+            if (mapa || typeof L === 'undefined') return;
+            mapa = L.map('mapa').setView([miLat, miLng], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(mapa);
+            marcadorChofer = L.marker([miLat, miLng]).addTo(mapa).bindPopup('Tu ubicación');
+        }
+
+        function conectarSocket() {
+            if (socket || typeof io === 'undefined') return;
+            socket = io();
+
+            socket.on('nueva_solicitud', function(oferta) {
+                if (!conectado || viajeActivo) return;
+                ofertasMap[oferta.idViaje] = oferta;
+                renderizarOfertas();
+            });
+
+            socket.on('viaje_tomado', function(data) {
+                if (ofertasMap[data.idViaje]) {
+                    delete ofertasMap[data.idViaje];
+                    renderizarOfertas();
+                }
+            });
+
+            socket.on('viaje_asignado', function(viaje) {
+                viajeActivo = viaje;
+                ofertasMap = {};
+                renderizarOfertas();
+                renderizarViajeActivo();
+            });
+
+            socket.on('mensaje_chat', function(data) {
+                if (!viajeActivo || data.idViaje !== viajeActivo.idViaje) return;
+                agregarMensajeChat(data.emisor, data.texto);
+            });
+        }
+
+        document.getElementById('btnToggleConexion').addEventListener('click', function() {
+            conectado = !conectado;
+            actualizarEstadoCuentaUI();
+            if (conectado) {
+                document.getElementById('vistaEsperando').textContent = 'Buscando solicitudes de pasajeros cercanos...';
+                if (navigator.geolocation) {
+                    watchId = navigator.geolocation.watchPosition(function(pos) {
+                        miLat = pos.coords.latitude;
+                        miLng = pos.coords.longitude;
+                        if (mapa && marcadorChofer) {
+                            marcadorChofer.setLatLng([miLat, miLng]);
+                            mapa.setView([miLat, miLng], 15);
+                        }
+                        if (socket && choferActual) {
+                            socket.emit('ubicacion_chofer', {
+                                idChofer: choferActual.idChofer || choferActual.telefono,
+                                nombre: choferActual.nombre,
+                                lat: miLat,
+                                lng: miLng,
+                                idViaje: viajeActivo ? viajeActivo.idViaje : null
+                            });
+                        }
+                    }, function() {}, { enableHighAccuracy: true });
+                }
+            } else {
+                if (watchId) navigator.geolocation.clearWatch(watchId);
+                ofertasMap = {};
+                renderizarOfertas();
+                document.getElementById('vistaEsperando').textContent = 'Conéctate para empezar a recibir solicitudes de pasajeros cercanos.';
+            }
+        });
+
+        function renderizarOfertas() {
+            var cont = document.getElementById('listaOfertas');
+            var esp = document.getElementById('vistaEsperando');
+            cont.innerHTML = '';
+            var keys = Object.keys(ofertasMap);
+
+            if (viajeActivo || !conectado) {
+                esp.style.display = viajeActivo ? 'none' : 'block';
+                return;
+            }
+            esp.style.display = keys.length === 0 ? 'block' : 'none';
+
+            keys.forEach(function(id) {
+                var o = ofertasMap[id];
+                var div = document.createElement('div');
+                div.className = 'tarjeta-oferta';
+                div.innerHTML =
+                    '<div class="oferta-top">' +
+                        '<span class="oferta-precio">$' + (o.oferta || o.tarifaSugerida || 60) + ' MXN</span>' +
+                        '<span class="oferta-dist">' + (o.contactoVisible || 'Pasajero') + '</span>' +
+                    '</div>' +
+                    '<div class="oferta-ruta">' +
+                        '<strong>Origen:</strong> ' + (o.origenTexto || 'Ubicación GPS') + '<br>' +
+                        '<strong>Destino:</strong> ' + (o.destinoTexto || 'Destino marcado') +
+                    '</div>' +
+                    '<div class="botones-oferta">' +
+                        '<button type="button" class="btn-aceptar">Aceptar Viaje</button>' +
+                        '<button type="button" class="btn-rechazar">Omitir</button>' +
+                    '</div>' +
+                    '<div class="fila-contraoferta">' +
+                        '<span style="font-size:12px; color:#94a3b8;">Contraoferta:</span>' +
+                        '<button type="button" class="btn-contra" data-inc="10">+$10</button>' +
+                        '<button type="button" class="btn-contra" data-inc="15">+$15</button>' +
+                        '<button type="button" class="btn-contra" data-inc="20">+$20</button>' +
+                        '<input type="number" class="input-contra" placeholder="$ Otro">' +
+                        '<button type="button" class="btn-contra btn-enviar-otro">Enviar</button>' +
+                    '</div>';
+
+                div.querySelector('.btn-aceptar').addEventListener('click', function() {
+                    if (!socket) return;
+                    socket.emit('aceptar_viaje', {
+                        idViaje: o.idViaje,
+                        idChofer: choferActual.idChofer || choferActual.telefono,
+                        nombreChofer: choferActual.nombre,
+                        telefonoChofer: choferActual.telefono,
+                        vehiculo: choferActual.vehiculo,
+                        placas: choferActual.placas,
+                        numeroEconomico: choferActual.numeroEconomico,
+                        lat: miLat,
+                        lng: miLng
+                    });
+                });
+
+                div.querySelector('.btn-rechazar').addEventListener('click', function() {
+                    delete ofertasMap[o.idViaje];
+                    renderizarOfertas();
+                });
+
+                var basePrecio = Number(o.oferta || o.tarifaSugerida || 60);
+                div.querySelectorAll('.btn-contra[data-inc]').forEach(function(b) {
+                    b.addEventListener('click', function() {
+                        var nuevoMonto = basePrecio + Number(this.getAttribute('data-inc'));
+                        enviarContraoferta(o.idViaje, nuevoMonto);
+                    });
+                });
+
+                div.querySelector('.btn-enviar-otro').addEventListener('click', function() {
+                    var val = Number(div.querySelector('.input-contra').value);
+                    if (val > 0) enviarContraoferta(o.idViaje, val);
+                });
+
+                cont.appendChild(div);
+            });
+        }
+
+        function enviarContraoferta(idViaje, monto) {
+            if (!socket || !choferActual) return;
+            socket.emit('contraoferta_chofer', {
+                idViaje: idViaje,
+                nuevoMonto: monto,
+                monto: monto,
+                idChofer: choferActual.idChofer || choferActual.telefono,
+                nombreChofer: choferActual.nombre,
+                vehiculo: choferActual.vehiculo,
+                placas: choferActual.placas,
+                numeroEconomico: choferActual.numeroEconomico
+            });
+            delete ofertasMap[idViaje];
+            renderizarOfertas();
+        }
+
+        function renderizarViajeActivo() {
+            var cont = document.getElementById('vistaViajeActivo');
+            if (!viajeActivo) {
+                cont.style.display = 'none';
+                return;
+            }
+            cont.style.display = 'block';
+            cont.innerHTML =
+                '<div class="viaje-card">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                        '<strong style="color:#38bdf8;">🚕 Viaje Activo • ' + (viajeActivo.contactoVisible || 'Pasajero') + '</strong>' +
+                        '<span style="color:#4ade80; font-weight:800;">$' + (viajeActivo.tarifaAcordada || viajeActivo.oferta || '') + ' MXN</span>' +
+                    '</div>' +
+                    '<div style="font-size:13px; color:#cbd5e1; margin-bottom:10px;">' +
+                        '<strong>Recoger en:</strong> ' + (viajeActivo.origenTexto || 'Ubicación GPS') + '<br>' +
+                        '<strong>Destino:</strong> ' + (viajeActivo.destinoTexto || 'Destino') +
+                    '</div>' +
+                    '<div style="display:flex; gap:8px; margin-bottom:10px;">' +
+                        '<button type="button" class="btn-primario btn-azul" id="btnIniciarViaje" style="margin:0; padding:10px; font-size:13px;">Iniciar Viaje</button>' +
+                        '<button type="button" class="btn-primario" id="btnFinalizarViaje" style="margin:0; padding:10px; font-size:13px;">Finalizar Viaje</button>' +
+                    '</div>' +
+                    '<div class="chat-box" id="chatMensajes"></div>' +
+                    '<div class="chat-input-row">' +
+                        '<input type="text" id="inputMsgChat" placeholder="Escribe al pasajero...">' +
+                        '<button type="button" class="btn-mini" id="btnEnviarChat" style="background:#2563eb; color:#fff;">Enviar</button>' +
+                    '</div>' +
+                '</div>';
+
+            document.getElementById('btnIniciarViaje').addEventListener('click', function() {
+                if (socket) socket.emit('iniciar_viaje', { idViaje: viajeActivo.idViaje });
+            });
+
+            document.getElementById('btnFinalizarViaje').addEventListener('click', function() {
+                if (socket) socket.emit('finalizar_viaje', { idViaje: viajeActivo.idViaje });
+                viajeActivo = null;
+                renderizarViajeActivo();
+                renderizarOfertas();
+            });
+
+            document.getElementById('btnEnviarChat').addEventListener('click', enviarMensajeChat);
+            document.getElementById('inputMsgChat').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') enviarMensajeChat();
+            });
+        }
+
+        function enviarMensajeChat() {
+            var inp = document.getElementById('inputMsgChat');
+            var txt = inp.value.trim();
+            if (!txt || !socket || !viajeActivo) return;
+            socket.emit('mensaje_chofer', {
+                idViaje: viajeActivo.idViaje,
+                texto: txt,
+                nombreChofer: choferActual.nombre
+            });
+            agregarMensajeChat('chofer', txt);
+            inp.value = '';
+        }
+
+        function agregarMensajeChat(emisor, texto) {
+            var box = document.getElementById('chatMensajes');
+            if (!box) return;
+            var p = document.createElement('div');
+            p.className = 'msg-item ' + (emisor === 'chofer' ? 'msg-chofer' : 'msg-pasajero');
+            p.textContent = (emisor === 'chofer' ? 'Tú: ' : 'Pasajero: ') + texto;
+            box.appendChild(p);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        /* SUSCRIPCIONES STRIPE */
+        function abrirModalPlanes() {
+            var lista = document.getElementById('listaPlanesStripe');
+            lista.innerHTML = '';
+            PLANES_STRIPE.forEach(function(p) {
+                var row = document.createElement('div');
+                row.className = 'plan-item';
+                row.innerHTML =
+                    '<div class="plan-info">' +
+                        '<strong>' + p.nombre + '</strong>' +
+                        '<span>' + p.detalle + '</span>' +
+                    '</div>' +
+                    '<button type="button" class="btn-pagar-plan">' + p.precio + '</button>';
+
+                row.querySelector('.btn-pagar-plan').addEventListener('click', function() {
+                    var btn = this;
+                    btn.disabled = true;
+                    btn.textContent = 'Abriendo...';
+                    fetch('/api/stripe/crear-sesion', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            plan: p.id,
+                            idChofer: choferActual.idChofer || choferActual.telefono,
+                            telefono: choferActual.telefono
+                        })
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data && data.url) {
+                            window.location.href = data.url;
+                        } else {
+                            alert(data.error || 'No se pudo iniciar el pago con Stripe.');
+                            btn.disabled = false;
+                            btn.textContent = p.precio;
+                        }
+                    })
+                    .catch(function() {
+                        alert('Error de red al conectar con Stripe.');
+                        btn.disabled = false;
+                        btn.textContent = p.precio;
+                    });
+                });
+                lista.appendChild(row);
+            });
+            document.getElementById('modalSuscripciones').style.display = 'flex';
+        }
+
+        document.getElementById('btnAbrirPlanes').addEventListener('click', abrirModalPlanes);
+        document.getElementById('btnPagarDesdePausa').addEventListener('click', abrirModalPlanes);
+        document.getElementById('btnCerrarModalPlanes').addEventListener('click', function() {
+            document.getElementById('modalSuscripciones').style.display = 'none';
+        });
+
+        document.getElementById('btnCerrarSesion').addEventListener('click', function() {
+            localStorage.removeItem('gusdrive_chofer_tel');
+            localStorage.removeItem('gusdrive_chofer_nip');
+            location.reload();
+        });
+
+        window.addEventListener('DOMContentLoaded', function() {
+            var telGuardado = localStorage.getItem('gusdrive_chofer_tel');
+            var nipGuardado = localStorage.getItem('gusdrive_chofer_nip');
+            if (telGuardado && nipGuardado) {
+                fetch('/api/choferes/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: telGuardado, nip: nipGuardado })
+                })
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(data) {
+                    if (data) iniciarPanelChofer(data);
+                }).catch(function() {});
+            }
+        });
+    </script>
+</body>
+</html>
