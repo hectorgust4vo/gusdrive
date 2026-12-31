@@ -118,7 +118,8 @@ app.post('/api/choferes/registro', async (req, res) => {
         fotoTarjetaCirculacion: fotoTarjetaCirculacion || '',
         fotoLicencia: fotoLicencia || '',
         fotoSeguro: fotoSeguro || '',
-        aprobado: false, pausado: false
+        aprobado: false, pausado: true
+
       });
     }
     delete nipsVerificacionWa[telLimpio];
