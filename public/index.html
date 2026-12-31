@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GusDrive - Taxis en Durango y La Laguna</title>
+    <link rel="icon" href="/logo.png" type="image/png">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        .container {
+            max-width: 440px;
+            width: 100%;
+            background: #1e293b;
+            padding: 35px 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            border: 1px solid #334155;
+        }
+        .logo {
+            width: 110px;
+            height: 110px;
+            object-fit: contain;
+            margin-bottom: 15px;
+            border-radius: 20px;
+        }
+        h1 {
+            margin: 0 0 12px 0;
+            font-size: 28px;
+            color: #38bdf8;
+        }
+        p {
+            color: #cbd5e1;
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 14px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 16px;
+            color: #ffffff;
+            transition: transform 0.2s, opacity 0.2s;
+            box-sizing: border-box;
+        }
+        .btn:active {
+            transform: scale(0.98);
+        }
+        .btn-whatsapp {
+            background-color: #25D366;
+        }
+        .btn-telegram {
+            background-color: #0088cc;
+        }
+        .footer {
+            margin-top: 28px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .footer-links {
+            margin-bottom: 10px;
+        }
+        .footer-links a {
+            color: #38bdf8;
+            text-decoration: none;
+            margin: 0 8px;
+        }
+        .footer-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <img src="/logo.png" alt="GusDrive Logo" class="logo">
+        <h1>GusDrive</h1>
+        <p>Pide un taxi público rápido y seguro en Durango, Gómez Palacio y Lerdo directo desde tu chat favorito y sin tarifas altas por uso de aplicación.</p>
+        
+        <a href="https://wa.me/528712437033?text=Hola" target="_blank" class="btn btn-whatsapp">
+            <span>💬</span> Pedir taxi por WhatsApp
+        </a>
+        
+        <a href="https://t.me/GusDriveBot?start=hola" target="_blank" class="btn btn-telegram">
+            <span>💬</span> Pedir taxi por Telegram
+        </a>
+
+        <div class="footer">
+            <div class="footer-links">
+                <a href="/terminos.html">Términos y Condiciones</a> • 
+                <a href="/privacidad.html">Aviso de Privacidad</a>
+            </div>
+            <div>© 2026 GusDrive • Durango</div>
+        </div>
+    </div>
+</body>
+</html>
