@@ -13,7 +13,7 @@ const PLANES_STRIPE = {
   bimestral: { priceId: process.env.STRIPE_PRICE_BIMESTRAL, nombre: 'Suscripción Bimestral ($1,449 MXN)' },
   trimestral: { priceId: process.env.STRIPE_PRICE_TRIMESTRAL, nombre: 'Suscripción 3 Meses ($2,449 MXN)' },
   semestral: { priceId: process.env.STRIPE_PRICE_SEMESTRAL, nombre: 'Suscripción 6 Meses ($4,449 MXN)' },
-  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, nombre: 'Suscripción Anual ($7,449 MXN)' }
+  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, nombre: 'Suscripción Anual ($7,490 MXN)' }
 };
 
 router.post('/api/stripe/crear-sesion', async (req, res) => {
@@ -31,6 +31,9 @@ router.post('/api/stripe/crear-sesion', async (req, res) => {
       payment_method_types: ['card'],
       line_items: [{ price: planObj.priceId, quantity: 1 }],
       metadata: { idChofer: String(idChofer), plan: String(plan) },
+      subscription_data: {
+        metadata: { idChofer: String(idChofer), plan: String(plan) }
+      },
       success_url: `${dominio}/chofer.html?pago=exitoso`,
       cancel_url: `${dominio}/chofer.html?pago=cancelado`
     });
@@ -56,22 +59,31 @@ function crearWebhookStripe(ChoferModel) {
         event = req.body;
       }
 
-      if (event.type === 'checkout.session.completed') {
-        const session = event.data.object;
-        const idChofer = session.metadata && session.metadata.idChofer;
-        const plan = (session.metadata && session.metadata.plan) || 'semanal';
+      if (event.type === 'checkout.session.completed' || event.type === 'invoice.paid') {
+        const obj = event.data.object;
+        const meta = obj.metadata || (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.metadata) || {};
+        const idChofer = meta.idChofer;
+        const plan = meta.plan || 'semanal';
+        const subId = obj.subscription || (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.subscription) || '';
+
         if (idChofer) {
           await ChoferModel.findOneAndUpdate(
             { idChofer: idChofer },
             {
               pausado: false,
               aprobado: true,
-              stripeCustomerId: session.customer || '',
-              stripeSubscriptionId: session.subscription || '',
-              planActivo: plan
+              stripeCustomerId: obj.customer || '',
+              stripeSubscriptionId: subId,
+              planSuscripcion: plan
             }
           );
           console.log(`✅ Suscripción Stripe (${plan}) activada para chofer: ${idChofer}`);
+        } else if (subId) {
+          await ChoferModel.findOneAndUpdate(
+            { stripeSubscriptionId: subId },
+            { pausado: false, aprobado: true }
+          );
+          console.log(`✅ Renovación Stripe activada para suscripción: ${subId}`);
         }
       } else if (event.type === 'customer.subscription.deleted' || event.type === 'invoice.payment_failed') {
         const obj = event.data.object;
@@ -79,7 +91,7 @@ function crearWebhookStripe(ChoferModel) {
         if (subId) {
           await ChoferModel.findOneAndUpdate(
             { stripeSubscriptionId: subId },
-            { pausado: true }
+            { pausado: true, aprobado: false, disponible: false }
           );
           console.log(`⏸️ Suscripción Stripe pausada por falta de pago/cancelación: ${subId}`);
         }
