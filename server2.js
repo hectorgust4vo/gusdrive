@@ -87,6 +87,17 @@ app.get('/api/choferes/:idChofer', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+app.get('/api/choferes/:idChofer/viaje-activo', async (req, res) => {
+  try {
+    const v = await Viaje.findOne({
+      idChofer: req.params.idChofer,
+      estado: { $in: ['aceptado', 'chofer_en_punto', 'en_curso'] }
+    }).sort({ fechaCreacion: -1 });
+    res.json({ ok: true, viaje: v || null });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+
 app.get('/api/viajes/:idViaje', async (req, res) => {
   try {
     const v = await Viaje.findOne({ idViaje: req.params.idViaje });
