@@ -67,8 +67,19 @@
         </div>
 
         <input id="regNombre" placeholder="Nombre completo" />
-        <input id="regTel" type="tel" placeholder="Teléfono (10 dígitos)" />
-        <input id="regNip" type="password" maxlength="4" inputmode="numeric" placeholder="Crea un NIP de 4 dígitos" />
+        <input id="regEmail" type="email" placeholder="Correo electrónico (ej. chofer@gmail.com)" />
+
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <input id="regTel" type="tel" maxlength="10" placeholder="Teléfono WhatsApp (10 dígitos)" style="margin:0;flex:1" onchange="resetearValidacionPin()" />
+          <button type="button" id="btnPedirPin" class="btn-primary" style="margin:0;width:auto;padding:0 12px;font-size:13px;white-space:nowrap" onclick="solicitarPinWhatsapp()">📲 Solicitar PIN por WhatsApp</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <input id="regNip" type="tel" maxlength="4" inputmode="numeric" placeholder="PIN recibido (4 dígitos)" style="margin:0;flex:1;text-align:center;font-weight:700;letter-spacing:2px" />
+          <button type="button" id="btnValidarPin" class="btn-doc" style="margin:0;padding:0 14px;font-size:13px;font-weight:700;background:#f59e0b;color:#fff" onclick="validarPinWhatsapp()">✅ Validar PIN</button>
+        </div>
+        <div id="estadoPinWa" style="font-size:12px;color:#94a3b8;margin-bottom:12px">Solicita tu PIN por WhatsApp y valídalo para continuar.</div>
+
         <input id="regVehiculo" placeholder="Vehículo (ej. Nissan Versa Blanco)" />
         <input id="regPlacas" placeholder="Placas del vehículo" />
 
@@ -93,7 +104,7 @@
         </div>
 
         <div class="doc-item" id="boxQR">
-          <div class="doc-info"><strong>Código QR Estatal</strong><small id="lblQR">Pendiente de subir</small></div>
+          <div class="doc-info"><strong>Código QR (Transferencia / Cobro)</strong><small id="lblQR">Pendiente de subir</small></div>
           <input id="regQR" type="file" accept="image/*" class="hidden" onchange="marcarDoc(this,'boxQR','lblQR')" />
           <button type="button" class="btn-doc" onclick="document.getElementById('regQR').click()">📎 Subir</button>
         </div>
@@ -111,11 +122,76 @@
     </footer>
   </div>
   <script>
+    let pinValidado = false;
+
     function cambiarTab(tab) {
       document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
       document.getElementById('tabReg').classList.toggle('active', tab === 'reg');
       document.getElementById('formLogin').classList.toggle('hidden', tab !== 'login');
       document.getElementById('formReg').classList.toggle('hidden', tab !== 'reg');
+    }
+
+    function resetearValidacionPin() {
+      pinValidado = false;
+      const st = document.getElementById('estadoPinWa');
+      st.textContent = 'Solicita tu PIN por WhatsApp y valídalo para continuar.';
+      st.style.color = '#94a3b8';
+      document.getElementById('regNip').disabled = false;
+    }
+
+    async function solicitarPinWhatsapp() {
+      const telefono = document.getElementById('regTel').value.trim();
+      if (telefono.replace(/\D/g, '').length < 10) {
+        return alert('Ingresa un número de WhatsApp válido de 10 dígitos.');
+      }
+      const btn = document.getElementById('btnPedirPin');
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
+      try {
+        const res = await fetch('/api/choferes/solicitar-pin-wa', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telefono })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const st = document.getElementById('estadoPinWa');
+          st.textContent = '📩 PIN enviado a tu WhatsApp. Escríbelo arriba y toca "Validar PIN".';
+          st.style.color = '#38bdf8';
+        } else {
+          alert(data.error || 'No se pudo enviar el PIN por WhatsApp.');
+        }
+      } catch (e) {
+        alert('Error de conexión al solicitar PIN.');
+      }
+      btn.disabled = false;
+      btn.textContent = '📲 Solicitar PIN por WhatsApp';
+    }
+
+    async function validarPinWhatsapp() {
+      const telefono = document.getElementById('regTel').value.trim();
+      const nip = document.getElementById('regNip').value.trim();
+      if (nip.length !== 4) return alert('Escribe los 4 dígitos del PIN que recibiste en WhatsApp.');
+      try {
+        const res = await fetch('/api/choferes/validar-pin-wa', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telefono, nip })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          pinValidado = true;
+          document.getElementById('regNip').disabled = true;
+          const st = document.getElementById('estadoPinWa');
+          st.textContent = '✅ ¡WhatsApp y PIN verificados correctamente!';
+          st.style.color = '#86efac';
+        } else {
+          pinValidado = false;
+          alert(data.error || 'PIN incorrecto.');
+        }
+      } catch (e) {
+        alert('Error validando el PIN.');
+      }
     }
 
     function mostrarPreviewSelfie(input) {
@@ -132,7 +208,6 @@
         document.getElementById(lblId).textContent = '✅ ' + input.files[0].name;
       }
     }
-
     function comprimirImagenBase64(file, maxAncho = 800) {
       return new Promise((resolve) => {
         if (!file) return resolve('');
@@ -182,8 +257,9 @@
       } catch (e) { alert('Error de conexión con el servidor'); }
     }
 
-   async function registrarChofer() {
+    async function registrarChofer() {
       const nombre = document.getElementById('regNombre').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
       const telefono = document.getElementById('regTel').value.trim();
       const nip = document.getElementById('regNip').value.trim();
       const vehiculo = document.getElementById('regVehiculo').value.trim();
@@ -195,8 +271,11 @@
       const fSeguro = document.getElementById('regSeguro').files[0];
       const fQR = document.getElementById('regQR').files[0];
 
-      if (!nombre || !telefono || nip.length !== 4 || !vehiculo || !placas) {
-        return alert('Completa todos los datos de texto y tu NIP de 4 dígitos');
+      if (!nombre || !email || !email.includes('@') || !telefono || !vehiculo || !placas) {
+        return alert('Completa todos los datos incluyendo tu correo electrónico válido');
+      }
+      if (!pinValidado || nip.length !== 4) {
+        return alert('Primero debes solicitar y validar tu PIN de 4 dígitos por WhatsApp');
       }
       if (!fSelfie || !fTarjeta || !fLicencia || !fSeguro || !fQR) {
         return alert('Por favor sube tu selfie y los 4 documentos solicitados');
@@ -222,7 +301,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            nombre, telefono, nip, vehiculo, placas,
+            nombre, email, telefono, nip, vehiculo, placas,
             fotoChofer, fotoTarjetaCirculacion, fotoLicencia, fotoSeguro, fotoQR
           })
         });
