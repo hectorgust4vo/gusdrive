@@ -208,37 +208,35 @@
         document.getElementById(lblId).textContent = '✅ ' + input.files[0].name;
       }
     }
-    function comprimirImagenBase64(file, maxAncho = 800) {
+       function comprimirImagenBase64(file, maxAncho = 800) {
       return new Promise((resolve) => {
         if (!file) return resolve('');
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const canvas = document.createElement('canvas');
-            let w = img.width, h = img.height;
-            if (w > maxAncho) { h = Math.round((h * maxAncho) / w); w = maxAncho; }
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-            URL.revokeObjectURL(url);
-            resolve(dataUrl);
-          } catch (_) {
-            URL.revokeObjectURL(url);
-            resolve('');
-          }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataOriginal = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              let w = img.width || 800, h = img.height || 600;
+              if (w > maxAncho) { h = Math.round((h * maxAncho) / w); w = maxAncho; }
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              const comprimida = canvas.toDataURL('image/jpeg', 0.68);
+              resolve(comprimida && comprimida.length > 100 ? comprimida : dataOriginal);
+            } catch (_) {
+              resolve(dataOriginal);
+            }
+          };
+          img.onerror = () => resolve(dataOriginal);
+          img.src = dataOriginal;
         };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          const r = new FileReader();
-          r.onload = () => resolve(r.result);
-          r.onerror = () => resolve('');
-          r.readAsDataURL(file);
-        };
-        img.src = url;
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
       });
     }
+
 
     async function iniciarSesion() {
       const telefono = document.getElementById('loginTel').value.trim();
