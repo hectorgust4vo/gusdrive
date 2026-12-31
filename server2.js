@@ -443,6 +443,26 @@ io.on('connection', (socket) => {
       await enviarMensajeUsuario(viaje.plataforma, viaje.pasajeroId, `🚕 *Conductor:* ${texto}`);
     } catch (e) { console.error('Error chat chofer:', e.message); }
   });
+  socket.on('chofer_llego', async (data) => {
+    try {
+      const viaje = await Viaje.findOneAndUpdate(
+        { idViaje: data.idViaje },
+        { $set: { estado: 'chofer_en_punto' } },
+        { new: true }
+      );
+      if (viaje) {
+        io.to(data.idViaje).emit('estado_viaje_actualizado', { idViaje: data.idViaje, estado: 'chofer_en_punto' });
+        await enviarMensajeUsuario(
+          viaje.plataforma,
+          viaje.pasajeroId,
+          `📍 *¡Tu taxi GusDrive 🚕 ya llegó al punto de recogida!*\n\n` +
+          `🚕 *Unidad:* ${viaje.vehiculoChofer} (Placas: ${viaje.placasChofer})\n` +
+          `🔐 *Tu PIN de abordaje:* *${viaje.pinAbordaje}*\n\n` +
+          `⏳ *Nota:* El conductor esperará únicamente *2 minutos* en el punto. ¡Te esperamos afuera!`
+        );
+      }
+    } catch (e) { console.error('Error chofer_llego:', e.message); }
+  });
 
   socket.on('iniciar_viaje', async (data) => {
     const viaje = await Viaje.findOneAndUpdate({ idViaje: data.idViaje }, { $set: { estado: 'en_curso' } }, { new: true });
