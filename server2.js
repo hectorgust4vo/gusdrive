@@ -106,7 +106,7 @@ function getTgUrl(metodo) {
 }
 
 function getWaUrl() {
-  return ['https://', 'graph.', 'https://facebook.com', PHONE_NUMBER_ID, '/messages'].join('');
+  return ['https://', 'graph.', 'facebook.com', '/v21.0/', PHONE_NUMBER_ID, '/messages'].join('');
 }
 
 async function enviarMensajeUsuario(plataforma, destinoId, texto, botones = []) {
