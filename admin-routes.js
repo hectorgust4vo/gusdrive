@@ -57,6 +57,7 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
         return {
           ...obj,
+          estado: String(obj.estado || 'PENDIENTE').toUpperCase(),
           fechaSolicitud: obj.fechaSolicitud || obj.fechaCreacion || new Date(),
           modalidad: obj.modalidad || (String(obj.tipoTarifa || '').toUpperCase().includes('TAXI') ? 'TAXIMETRO' : 'OFERTA'),
           oferta: obj.oferta !== undefined ? obj.oferta : (obj.tarifaAcordada || 0),
@@ -70,7 +71,6 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
       res.json({ ok: true, choferes, pasajeros, viajes });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
-
   router.post('/api/admin/choferes/aprobar', async (req, res) => {
     try {
       const idChofer = req.body.id || req.body.idChofer;
@@ -119,3 +119,4 @@ module.exports = function crearAdminRoutes({ Chofer, Pasajero, Viaje, io }) {
 
   return router;
 };
+
