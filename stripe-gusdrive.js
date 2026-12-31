@@ -39,10 +39,11 @@ router.post('/api/stripe/crear-sesion', async (req, res) => {
     });
 
     res.json({ url: session.url });
-  } catch (err) {
+   } catch (err) {
     console.error('Error creando sesión Stripe:', err.message);
-    res.status(500).json({ error: 'No se pudo iniciar el pago con Stripe.' });
+    res.status(500).json({ error: 'Stripe: ' + err.message });
   }
+
 });
 
 function crearWebhookStripe(ChoferModel) {
