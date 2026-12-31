@@ -43,20 +43,67 @@ app.post('/api/choferes/login', async (req, res) => {
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+const nipsVerificacionWa = {};
+
+app.post('/api/choferes/solicitar-pin-wa', async (req, res) => {
+  try {
+    const telLimpio = String(req.body.telefono || '').replace(/\D/g, '');
+    if (telLimpio.length < 10) {
+      return res.status(400).json({ ok: false, error: 'Ingresa un número de WhatsApp válido a 10 dígitos' });
+    }
+    const pinGenerado = String(Math.floor(1000 + Math.random() * 9000));
+    nipsVerificacionWa[telLimpio] = {
+      pin: pinGenerado,
+      validado: false,
+      expira: Date.now() + 10 * 60 * 1000
+    };
+
+    const telDestino = telLimpio.length === 10 ? '52' + telLimpio : telLimpio;
+    await enviarMensajeUsuario(
+      'whatsapp',
+      telDestino,
+      `🔐 *Código de verificación GusDrive 🚕*\n\nTu NIP de registro es: *${pinGenerado}*\n\nEscríbelo en la app y presiona *Validar PIN* para continuar. (Válido por 10 minutos).`
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: 'No se pudo enviar el PIN por WhatsApp' });
+  }
+});
+
+app.post('/api/choferes/validar-pin-wa', (req, res) => {
+  const telLimpio = String(req.body.telefono || '').replace(/\D/g, '');
+  const nip = String(req.body.nip || '').trim();
+  const reg = nipsVerificacionWa[telLimpio];
+  if (!reg || Date.now() > reg.expira) {
+    return res.status(400).json({ ok: false, error: 'El PIN expiró o no ha sido solicitado. Pide uno nuevo.' });
+  }
+  if (reg.pin !== nip) {
+    return res.status(400).json({ ok: false, error: 'PIN incorrecto. Revisa tu mensaje de WhatsApp.' });
+  }
+  reg.validado = true;
+  res.json({ ok: true });
+});
 
 app.post('/api/choferes/registro', async (req, res) => {
   try {
     const {
-      nombre, telefono, nip, vehiculo, placas,
+      nombre, email, telefono, nip, vehiculo, placas,
       fotoChofer, fotoQR, fotoTarjetaCirculacion, fotoLicencia, fotoSeguro
     } = req.body;
     const telLimpio = String(telefono || '').replace(/\D/g, '');
-    if (!telLimpio || !nombre) return res.status(400).json({ ok: false, error: 'Nombre y teléfono obligatorios' });
+    if (!telLimpio || !nombre || !email) {
+      return res.status(400).json({ ok: false, error: 'Nombre, correo y teléfono son obligatorios' });
+    }
+    const verif = nipsVerificacionWa[telLimpio];
+    if (!verif || !verif.validado || verif.pin !== String(nip).trim()) {
+      return res.status(403).json({ ok: false, error: 'Debes solicitar y validar tu PIN de WhatsApp antes de registrarte.' });
+    }
+
     const idChofer = 'CH-' + telLimpio;
     let chofer = await Chofer.findOne({ idChofer });
     if (chofer) {
-      Object.assign(chofer, { nombre, telefono: telLimpio, vehiculo, placas });
-      if (nip) chofer.nip = String(nip);
+      Object.assign(chofer, { nombre, email: String(email).trim(), telefono: telLimpio, vehiculo, placas });
+      if (nip) chofer.nip = String(nip).trim();
       if (fotoChofer) chofer.fotoChofer = fotoChofer;
       if (fotoQR) chofer.fotoQR = fotoQR;
       if (fotoTarjetaCirculacion) chofer.fotoTarjetaCirculacion = fotoTarjetaCirculacion;
@@ -65,7 +112,7 @@ app.post('/api/choferes/registro', async (req, res) => {
       await chofer.save();
     } else {
       chofer = await Chofer.create({
-        idChofer, nombre, telefono: telLimpio, nip: String(nip || ''), vehiculo, placas,
+        idChofer, nombre, email: String(email).trim(), telefono: telLimpio, nip: String(nip).trim(), vehiculo, placas,
         fotoChofer: fotoChofer || '',
         fotoQR: fotoQR || '',
         fotoTarjetaCirculacion: fotoTarjetaCirculacion || '',
@@ -73,6 +120,12 @@ app.post('/api/choferes/registro', async (req, res) => {
         fotoSeguro: fotoSeguro || '',
         aprobado: false, pausado: false
       });
+    }
+    delete nipsVerificacionWa[telLimpio];
+    res.json({ ok: true, chofer });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
     }
     res.json({ ok: true, chofer });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
