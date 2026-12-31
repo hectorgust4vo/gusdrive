@@ -305,6 +305,37 @@
       }
     }
 
+       function mostrarTarjetaViajeActivo(v) {
+      viajeActivo = v;
+      socket.emit('unirse_viaje', viajeActivo.idViaje);
+      document.getElementById('zonaViajeActivo').classList.remove('hidden');
+      document.getElementById('infoViajeActivo').innerHTML = [
+        '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
+        '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
+        '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
+      ].join('');
+
+      const box = document.getElementById('chatMensajes');
+      box.innerHTML = '';
+      (viajeActivo.mensajesChat || []).forEach(m => {
+        box.innerHTML += '<div><strong>' + (m.remitente === 'chofer' ? 'Tú' : 'Pasajero') + ':</strong> ' + m.texto + '</div>';
+      });
+      box.scrollTop = box.scrollHeight;
+
+      if (viajeActivo.estado === 'chofer_en_punto' || viajeActivo.estado === 'en_curso') {
+        const bLlego = document.getElementById('btnLlego');
+        bLlego.textContent = '✅ Pasajero avisado (Espera 2 min)';
+        bLlego.disabled = true;
+        bLlego.style.opacity = '0.7';
+      }
+      if (viajeActivo.estado === 'en_curso') {
+        const bIni = document.getElementById('btnIniciar');
+        bIni.textContent = '🛣️ En ruta al destino...';
+        bIni.disabled = true;
+        bIni.style.opacity = '0.7';
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       const savedId = localStorage.getItem('gus_chofer_id');
       if (!savedId) return window.location.replace('/chofer.html');
@@ -318,8 +349,25 @@
         if (ch.fotoChofer) document.getElementById('chFoto').src = ch.fotoChofer;
         actualizarBadgeEstado(ch);
         iniciarMapa();
+
+        // 1) Si ya tenía un viaje en curso, lo restaura en pantalla al instante
+        const resViaje = await fetch('/api/choferes/' + savedId + '/viaje-activo');
+        if (resViaje.ok) {
+          const dataV = await resViaje.json();
+          if (dataV.viaje) mostrarTarjetaViajeActivo(dataV.viaje);
+        }
+
+        // 2) Si estaba conectado antes de recargar, vuelve a pedir las solicitudes pendientes
+        if (ch.disponible && ch.aprobado && !ch.pausado) {
+          disponible = true;
+          const btn = document.getElementById('btnToggleDisp');
+          btn.textContent = '🔴 Desconectarme';
+          btn.className = 'btn-red';
+          socket.emit('chofer_disponible', { idChofer: ch.idChofer, disponible: true, lat: miLat, lng: miLng });
+        }
       } catch (_) {}
     });
+
   </script>
 </body>
 </html>
