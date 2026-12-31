@@ -248,9 +248,9 @@
       document.getElementById('zonaViajeActivo').classList.remove('hidden');
       document.getElementById('infoViajeActivo').innerHTML = [
         '👤 <strong>Pasajero:</strong> ' + viajeActivo.pasajeroNombre + '<br>',
-        '🔐 <strong>PIN Abordaje:</strong> <span style="color:#fbbf24;font-size:19px;font-weight:800">' + viajeActivo.pinAbordaje + '</span><br>',
-        '💰 <strong>Tarifa:</strong> $' + viajeActivo.tarifaAcordada + ' MXN'
+        '💰 <strong>Tarifa:</strong> ' + (viajeActivo.tarifaAcordada > 0 ? '$' + viajeActivo.tarifaAcordada + ' MXN' : 'Con Taxímetro')
       ].join('');
+
 
       const box = document.getElementById('chatMensajes');
       box.innerHTML = '';
