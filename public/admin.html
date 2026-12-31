@@ -242,7 +242,7 @@
         .reduce((sum, v) => sum + (Number(v.oferta) || 0), 0);
       document.getElementById('statIngresos').innerText = '$' + totalDinero;
 
-      // 1. RENDER CHOFERES
+           // 1. RENDER CHOFERES
       const contChoferes = document.getElementById('listaChoferes');
       contChoferes.innerHTML = choferes.length === 0
         ? '<p style="text-align:center; color:#94a3b8;">Aún no hay choferes registrados.</p>'
@@ -256,7 +256,7 @@
               botonAccion = '<button type="button" class="btn-aprobar" onclick="aprobarChofer(\'' + idObj + '\')">✅ Aprobar Solicitud de Chofer</button>';
             } else if (c.pausado) {
               badgeEstado = '<span class="badge-estado badge-pausado">⏸️ Pausado (Suscripción)</span>';
-              botonAccion = '<button type="button" class="btn-reactivar" onclick="cambiarPausaChofer(\'' + idObj + '\', false)">▶️ Reactivar Suscripción Semanal</button>';
+              botonAccion = '<button type="button" class="btn-reactivar" onclick="cambiarPausaChofer(\'' + idObj + '\', false)">▶️ Reactivar Suscripción</button>';
             } else {
               badgeEstado = '<span class="badge-estado badge-aprobado">✅ Activo</span>';
               botonAccion = '<button type="button" class="btn-pausar" onclick="cambiarPausaChofer(\'' + idObj + '\', true)">⏸️ Pausar por Suscripción</button>';
@@ -266,10 +266,24 @@
               ? '<img class="selfie-thumb" src="' + c.fotoChofer + '" onclick="verImagenGrande(this.src)" title="Ver foto del conductor" />'
               : '<img class="selfie-thumb" src="/logo.png" alt="Sin selfie" />';
 
-            const imgHtml = c.qrImagen
-              ? '<img class="qr-thumb" src="' + c.qrImagen + '" onclick="verImagenGrande(this.src)" title="Ver QR en grande" />'
+            const qrSrc = c.fotoQR || c.qrImagen || '';
+            const imgHtml = qrSrc
+              ? '<img class="qr-thumb" src="' + qrSrc + '" onclick="verImagenGrande(this.src)" title="Ver QR en grande" />'
               : '<div style="font-size:12px; color:#64748b;">Sin QR</div>';
 
+            const btnDocHtml = (label, src) => src
+              ? '<button type="button" style="background:#0f172a;border:1px solid #38bdf8;color:#7dd3fc;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer" onclick="verImagenGrande(\'' + src + '\')">📄 ' + label + '</button>'
+              : '<span style="background:#0f172a;border:1px solid #334155;color:#64748b;padding:6px 10px;border-radius:8px;font-size:12px">Sin ' + label + '</span>';
+
+            const docsBar = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px">' +
+              btnDocHtml('Tarjeta Circulación', c.fotoTarjetaCirculacion) +
+              btnDocHtml('Licencia', c.fotoLicencia) +
+              btnDocHtml('Seguro', c.fotoSeguro) +
+              (qrSrc ? btnDocHtml('Código QR', qrSrc) : '') +
+            '</div>';
+
+            const nombreMostrar = c.nombre || c.choferNombre || 'Sin nombre';
+            const autoMostrar = c.vehiculo || c.auto || '';
             const antiguedadHtml = calcularAntiguedadTexto(c.fechaRegistro);
 
             return '<div class="item-card">' +
@@ -278,14 +292,15 @@
                 '<div class="chofer-izq">' +
                   selfieHtml +
                   '<div>' +
-                    '<div style="font-size:17px; font-weight:bold; color:#fff; margin-bottom:4px;">' + escaparTexto(c.choferNombre || 'Sin nombre') + ' ' + badgeEstado + '</div>' +
-                    '<div style="font-size:14px; color:#cbd5e1; margin:4px 0;">🚘 ' + escaparTexto(c.auto || '') + ' • <b>' + escaparTexto(c.placas || '') + '</b></div>' +
+                    '<div style="font-size:17px; font-weight:bold; color:#fff; margin-bottom:4px;">' + escaparTexto(nombreMostrar) + ' ' + badgeEstado + '</div>' +
+                    '<div style="font-size:14px; color:#cbd5e1; margin:4px 0;">🚘 ' + escaparTexto(autoMostrar) + ' • <b>' + escaparTexto(c.placas || '') + '</b></div>' +
                     '<div style="font-size:13px; color:#94a3b8;">📱 Tel: ' + escaparTexto(c.telefono || 'N/A') + '</div>' +
                     '<div class="antiguedad-tag">' + antiguedadHtml + '</div>' +
                   '</div>' +
                 '</div>' +
                 imgHtml +
               '</div>' +
+              docsBar +
               botonAccion +
             '</div>';
           }).join('');
