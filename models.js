@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const choferSchema = new mongoose.Schema({
   idChofer: { type: String, unique: true },
   nombre: String,
+  email: String,
   telefono: String,
   nip: String,
   telegramChatId: String,
