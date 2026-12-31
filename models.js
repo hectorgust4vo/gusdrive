@@ -56,6 +56,7 @@ const viajeSchema = new mongoose.Schema({
   economicoChofer: String,
   fotoChofer: String,
   mensajesChat: [{ remitente: String, texto: String, fecha: { type: Date, default: Date.now } }],
+  mensajes: Array,
   fechaCreacion: { type: Date, default: Date.now }
 });
 
