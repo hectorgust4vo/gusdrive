@@ -30,10 +30,6 @@
     .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-top:4px}
     .badge-ok{background:#14532d;color:#86efac}
     .badge-pause{background:#7f1d1d;color:#fca5a5}
-    .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999}
-    .modal{background:#1e293b;border:1px solid #334155;border-radius:20px;padding:22px;max-width:440px;width:100%;max-height:90vh;overflow-y:auto}
-    .plan-btn{display:flex;justify-content:space-between;align-items:center;background:#0f172a;border:1px solid #334155;color:#f8fafc;padding:13px 16px;border-radius:12px;margin-bottom:10px;text-align:left}
-    .plan-btn strong{color:#38bdf8;font-size:16px}
     .chat-box{max-height:160px;overflow-y:auto;background:#0f172a;border-radius:12px;padding:10px;margin:8px 0;font-size:14px}
     footer{text-align:center;font-size:12px;color:#94a3b8;padding:12px 0 6px;margin-top:auto}
     footer a{color:#7dd3fc;text-decoration:none;margin:0 8px}
@@ -55,11 +51,7 @@
       <button class="btn-ghost" style="width:auto;padding:9px 14px;margin:0;font-size:13px" onclick="cerrarSesion()">Salir</button>
     </div>
 
-    <div id="alertaSuscripcion" class="card hidden" style="border:1px solid #f59e0b;text-align:center">
-      <div style="font-weight:700;color:#fbbf24;margin-bottom:6px">⚠️ Cuenta pausada o pendiente de suscripción</div>
-      <div style="font-size:14px;color:#cbd5e1;margin-bottom:12px">Activa tu suscripción con tarjeta para recibir viajes al instante.</div>
-      <button class="btn-amber" onclick="abrirModalPlanes()">💳 Activar Suscripción</button>
-    </div>
+    <div id="alertaSuscripcion" class="card hidden" style="border:1px solid #f59e0b;text-align:center"></div>
 
     <div style="display:flex;gap:10px;margin-bottom:14px">
       <button id="btnToggleDisp" class="btn-green" style="margin:0" onclick="toggleDisponible()">🟢 Conectarme</button>
@@ -84,21 +76,6 @@
           <button id="btnIniciar" class="btn-amber" style="margin:0" onclick="cambiarEstadoViaje('iniciar_viaje')">▶️ Pasajero a bordo</button>
         </div>
         <button class="btn-green" style="margin:0" onclick="cambiarEstadoViaje('finalizar_viaje')">🏁 Llegué al destino / Finalizar</button>
-      </div>
-    </div>
-
-    <div id="modalPlanes" class="modal-bg hidden">
-      <div class="modal">
-        <h3 style="margin:0 0 6px;color:#38bdf8;font-size:20px">💳 Planes de Suscripción</h3>
-        <p style="margin:0 0 14px;font-size:14px;color:#94a3b8">Elige tu plan y paga de forma segura con tarjeta en Stripe:</p>
-        <button class="plan-btn" onclick="pagarPlan('semanal')"><span>Suscripción Semanal</span><strong>$249 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('quincenal')"><span>Suscripción Quincenal</span><strong>$449 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('mensual')"><span>Suscripción Mensual</span><strong>$849 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('bimestral')"><span>Suscripción Bimestral</span><strong>$1,449 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('trimestral')"><span>Suscripción 3 Meses</span><strong>$2,449 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('semestral')"><span>Suscripción 6 Meses</span><strong>$4,449 MXN</strong></button>
-        <button class="plan-btn" onclick="pagarPlan('anual')"><span>Suscripción Anual</span><strong>$7,490 MXN</strong></button>
-        <button class="btn-ghost" style="margin-top:8px" onclick="cerrarModalPlanes()">Cerrar</button>
       </div>
     </div>
 
@@ -131,10 +108,19 @@
       b.classList.remove('hidden');
     }
 
-       function actualizarBadgeEstado(ch) {
+    function actualizarBadgeEstado(ch) {
       const badge = document.getElementById('chEstadoBadge');
       const alerta = document.getElementById('alertaSuscripcion');
-      if (ch.aprobado && !ch.pausado) {
+      if (!ch.aprobado) {
+        badge.textContent = '⏳ Documentos en revisión';
+        badge.className = 'badge badge-pause';
+        alerta.classList.remove('hidden');
+        alerta.innerHTML = [
+          '<div style="font-weight:700;color:#fbbf24;margin-bottom:6px">⏳ Tus documentos están en revisión</div>',
+          '<div style="font-size:14px;color:#cbd5e1;margin-bottom:10px">Un administrador está validando tu papelería. Te avisaremos en cuanto tu cuenta sea autorizada.</div>',
+          ch.pausado ? '<button class="btn-amber" onclick="abrirModalPlanes()">💳 Adelantar Suscripción</button>' : '<div style="font-size:13px;color:#86efac">✅ Tu suscripción ya está pagada y lista.</div>'
+        ].join('');
+      } else if (!ch.pausado) {
         let textoVence = '✅ Activo';
         if (ch.suscripcionActivaHasta) {
           const f = new Date(ch.suscripcionActivaHasta).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -146,12 +132,16 @@
         badge.className = 'badge badge-ok';
         alerta.classList.add('hidden');
       } else {
-        badge.textContent = '⏸️ Pausado / Pendiente';
+        badge.textContent = '⏸️ Pausado / Sin suscripción';
         badge.className = 'badge badge-pause';
         alerta.classList.remove('hidden');
+        alerta.innerHTML = [
+          '<div style="font-weight:700;color:#fbbf24;margin-bottom:6px">⚠️ Cuenta pausada por suscripción</div>',
+          '<div style="font-size:14px;color:#cbd5e1;margin-bottom:12px">Activa tu suscripción con tarjeta para recibir viajes al instante.</div>',
+          '<button class="btn-amber" onclick="abrirModalPlanes()">💳 Activar Suscripción</button>'
+        ].join('');
       }
     }
-
 
     function iniciarMapa() {
       if (map) { map.invalidateSize(); return; }
@@ -179,7 +169,11 @@
     }
 
     function toggleDisponible() {
-      if (!choferActual || !choferActual.aprobado || choferActual.pausado) {
+      if (!choferActual) return;
+      if (!choferActual.aprobado) {
+        return alert('⏳ Tus documentos aún están en revisión por el administrador. Podrás conectarte en cuanto sean aprobados.');
+      }
+      if (choferActual.pausado) {
         return abrirModalPlanes();
       }
       disponible = !disponible;
@@ -189,32 +183,17 @@
       socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
     }
 
-        function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
-
-    function cerrarModalPlanes() { document.getElementById('modalPlanes').classList.add('hidden'); }
-
-    async function pagarPlan(plan) {
-      if (!choferActual) return;
-      try {
-        const res = await fetch('/api/stripe/crear-sesion', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idChofer: choferActual.idChofer, plan })
-        });
-        const data = await res.json();
-        if (data.url) window.location.href = data.url;
-        else alert(data.error || 'No se pudo iniciar el pago');
-      } catch (e) { alert('Error conectando con Stripe'); }
-    }
+    function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
 
     function cerrarSesion() {
       localStorage.removeItem('gus_chofer_id');
       window.location.replace('/chofer.html');
     }
+
     socket.on('estado_chofer_actualizado', (data) => {
       if (choferActual && data.idChofer === choferActual.idChofer) {
-        choferActual.aprobado = data.aprobado;
-        choferActual.pausado = !data.aprobado;
+        if (data.aprobado !== undefined) choferActual.aprobado = data.aprobado;
+        if (data.pausado !== undefined) choferActual.pausado = data.pausado;
         actualizarBadgeEstado(choferActual);
       }
     });
@@ -306,6 +285,7 @@
         }
       }
     }
+
     socket.on('viaje_tomado', (data) => {
       const el = document.getElementById('sol-' + data.idViaje);
       if (el) el.remove();
@@ -407,4 +387,3 @@
   </script>
 </body>
 </html>
-
