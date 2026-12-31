@@ -34,8 +34,8 @@ router.post('/api/stripe/crear-sesion', async (req, res) => {
       subscription_data: {
         metadata: { idChofer: String(idChofer), plan: String(plan) }
       },
-      success_url: `${dominio}/chofer.html?pago=exitoso`,
-      cancel_url: `${dominio}/chofer.html?pago=cancelado`
+      success_url: `${dominio}/panel-chofer.html?pago=exitoso`,
+      cancel_url: `${dominio}/panel-chofer.html?pago=cancelado`
     });
 
     res.json({ url: session.url });
