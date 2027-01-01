@@ -283,6 +283,50 @@
         window.location.href = '/panel-chofer.html';
       } catch (e) { alert('Error de conexión con el servidor'); }
     }
+ let timerReenvio = null;
+
+ async function reenviarNipWhatsapp() {
+   const telefono = document.getElementById('loginTel').value.trim();
+   if (telefono.replace(/\D/g, '').length < 10) {
+     return alert('Escribe primero tu número de teléfono de 10 dígitos arriba.');
+   }
+   const btn = document.getElementById('btnReenviarNip');
+   btn.disabled = true;
+   btn.textContent = 'Enviando NIP...';
+   try {
+     const res = await fetch('/api/choferes/reenviar-nip-wa', {
+       method: 'POST',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify({ telefono })
+     });
+     const data = await res.json();
+     if (data.ok) {
+       alert('📩 ¡Listo! Te enviamos tu NIP a tu WhatsApp.');
+       let seg = 30;
+       btn.textContent = `⏳ Reenviar NIP en ${seg}s`;
+       if (timerReenvio) clearInterval(timerReenvio);
+       timerReenvio = setInterval(() => {
+         seg--;
+         if (seg <= 0) {
+           clearInterval(timerReenvio);
+           timerReenvio = null;
+           btn.disabled = false;
+           btn.textContent = '🔑 ¿Olvidaste tu NIP? Reenviar por WhatsApp';
+         } else {
+           btn.textContent = `⏳ Reenviar NIP en ${seg}s`;
+         }
+       }, 1000);
+     } else {
+       btn.disabled = false;
+       btn.textContent = '🔑 ¿Olvidaste tu NIP? Reenviar por WhatsApp';
+       alert(data.error || 'No se pudo reenviar el NIP.');
+     }
+   } catch (e) {
+     btn.disabled = false;
+     btn.textContent = '🔑 ¿Olvidaste tu NIP? Reenviar por WhatsApp';
+     alert('Error de conexión con el servidor.');
+   }
+ }
 
     async function registrarChofer() {
       const nombre = document.getElementById('regNombre').value.trim();
