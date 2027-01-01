@@ -355,12 +355,30 @@
     }
 
     socket.on('viaje_tomado', (data) => {
-      const el = document.getElementById('sol-' + data.idViaje);
-      if (el) el.remove();
-      if (choferActual && data.idChofer === choferActual.idChofer) {
-        mostrarTarjetaViajeActivo(data.viaje);
-      }
-    });
+   const el = document.getElementById('sol-' + data.idViaje);
+   if (el) el.remove();
+   if (choferActual && data.idChofer === choferActual.idChofer) {
+     document.getElementById('zonaSolicitudes').innerHTML = '';
+     mostrarTarjetaViajeActivo(data.viaje);
+     avisarNuevoViajeSonido();
+   }
+ });
+
+ 
+    setInterval(async () => {
+   if (!choferActual || viajeActivo) return;
+   try {
+     const res = await fetch('/api/choferes/' + choferActual.idChofer + '/viaje-activo');
+     if (res.ok) {
+       const data = await res.json();
+       if (data.viaje) {
+         document.getElementById('zonaSolicitudes').innerHTML = '';
+         mostrarTarjetaViajeActivo(data.viaje);
+         avisarNuevoViajeSonido();
+       }
+     }
+   } catch (_) {}
+ }, 3000);
 
     function enviarChat() {
       const inp = document.getElementById('chatInput');
