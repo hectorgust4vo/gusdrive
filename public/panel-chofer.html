@@ -118,6 +118,21 @@
       } catch (_) {}
     }
 
+    async function permitirBloqueoPantalla() {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KeepAwake) {
+        try {
+          await window.Capacitor.Plugins.KeepAwake.allowSleep();
+          console.log('Pantalla nativa GusDrive: modo ahorro normal');
+        } catch (_) {}
+      }
+      try {
+        if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+        }
+      } catch (_) {}
+    }
+
     function avisarNuevoViajeSonido() {
       try {
         if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]);
@@ -135,8 +150,8 @@
     }
 
     function sincronizarSiDisponible() {
-      mantenerPantallaEncendida();
       if (disponible && choferActual) {
+        mantenerPantallaEncendida();
         socket.emit('chofer_disponible', {
           idChofer: choferActual.idChofer,
           disponible: true,
@@ -232,11 +247,13 @@
       btn.className = disponible ? 'btn-red' : 'btn-green';
       socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
       if (disponible) mantenerPantallaEncendida();
+      else permitirBloqueoPantalla();
     }
 
     function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
 
     function cerrarSesion() {
+      permitirBloqueoPantalla();
       localStorage.removeItem('gus_chofer_id');
       window.location.replace('/chofer.html');
     }
@@ -407,7 +424,6 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      mantenerPantallaEncendida();
       const savedId = localStorage.getItem('gus_chofer_id');
       if (!savedId) return window.location.replace('/chofer.html');
       try {
@@ -433,11 +449,10 @@
           btn.textContent = '🔴 Desconectarme';
           btn.className = 'btn-red';
           socket.emit('chofer_disponible', { idChofer: ch.idChofer, disponible: true, lat: miLat, lng: miLng });
+          mantenerPantallaEncendida();
         }
       } catch (_) {}
     });
   </script>
 </body>
 </html>
-
-  
