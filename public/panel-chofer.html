@@ -100,6 +100,56 @@
     let rutaPolyline = null;
     let miLat = 25.5428, miLng = -103.5245;
     let viajeActivo = null;
+    let wakeLock = null;
+
+    async function mantenerPantallaEncendida() {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KeepAwake) {
+        try {
+          await window.Capacitor.Plugins.KeepAwake.keepAwake();
+          console.log('Pantalla nativa GusDrive: activa');
+        } catch (error) {
+          console.error('Error KeepAwake Capacitor:', error);
+        }
+      }
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    function avisarNuevoViajeSonido() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]);
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.45, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (_) {}
+    }
+
+    function sincronizarSiDisponible() {
+      mantenerPantallaEncendida();
+      if (disponible && choferActual) {
+        socket.emit('chofer_disponible', {
+          idChofer: choferActual.idChofer,
+          disponible: true,
+          lat: miLat,
+          lng: miLng
+        });
+      }
+    }
+
+    socket.on('connect', sincronizarSiDisponible);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') sincronizarSiDisponible();
+    });
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('pago') === 'exitoso') {
@@ -181,6 +231,7 @@
       btn.textContent = disponible ? '🔴 Desconectarme' : '🟢 Conectarme';
       btn.className = disponible ? 'btn-red' : 'btn-green';
       socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
+      if (disponible) mantenerPantallaEncendida();
     }
 
     function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
@@ -189,7 +240,6 @@
       localStorage.removeItem('gus_chofer_id');
       window.location.replace('/chofer.html');
     }
-
     socket.on('estado_chofer_actualizado', (data) => {
       if (choferActual && data.idChofer === choferActual.idChofer) {
         if (data.aprobado !== undefined) choferActual.aprobado = data.aprobado;
@@ -220,6 +270,7 @@
         '</div>'
       ].join('');
       cont.prepend(div);
+      avisarNuevoViajeSonido();
     });
 
     function aceptarViaje(idViaje) {
@@ -356,6 +407,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      mantenerPantallaEncendida();
       const savedId = localStorage.getItem('gus_chofer_id');
       if (!savedId) return window.location.replace('/chofer.html');
       try {
@@ -387,3 +439,5 @@
   </script>
 </body>
 </html>
+
+  
