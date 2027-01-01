@@ -101,6 +101,67 @@
     let miLat = 25.5428, miLng = -103.5245;
     let viajeActivo = null;
     let wakeLock = null;
+    let bgWatcherId = null;
+
+    function actualizarPosicionEnMapaYServidor(lat, lng) {
+      miLat = lat;
+      miLng = lng;
+      if (marcadorYo) marcadorYo.setLatLng([miLat, miLng]);
+      if (map && !viajeActivo) map.panTo([miLat, miLng]);
+      if (disponible && choferActual) {
+        socket.emit('actualizar_ubicacion_chofer', {
+          idChofer: choferActual.idChofer,
+          lat: miLat,
+          lng: miLng,
+          idViaje: viajeActivo ? viajeActivo.idViaje : null
+        });
+      }
+    }
+
+    async function iniciarGpsSegundoPlano() {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) {
+        if (bgWatcherId) return;
+        try {
+          const { BackgroundGeolocation } = window.Capacitor.Plugins;
+          bgWatcherId = await BackgroundGeolocation.addWatcher(
+            {
+              backgroundMessage: 'Toca para volver al panel de GusDrive.',
+              backgroundTitle: 'GusDrive Activo • Compartiendo ubicación',
+              requestPermissions: true,
+              stale: false,
+              distanceFilter: 10
+            },
+            function callback(location, error) {
+              if (error) {
+                if (error.code === 'NOT_AUTHORIZED') {
+                  alert("⚠️ Activa el permiso de ubicación en 'Permitir todo el tiempo' en los ajustes de tu teléfono para recibir viajes en segundo plano.");
+                  BackgroundGeolocation.openSettings();
+                }
+                return console.error('Error GPS nativo:', error);
+              }
+              if (location) {
+                actualizarPosicionEnMapaYServidor(location.latitude, location.longitude);
+              }
+            }
+          );
+          console.log('GPS segundo plano GusDrive: iniciado');
+        } catch (e) {
+          console.error('Error iniciando BackgroundGeolocation:', e);
+        }
+      }
+    }
+
+    async function detenerGpsSegundoPlano() {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation && bgWatcherId) {
+        try {
+          await window.Capacitor.Plugins.BackgroundGeolocation.removeWatcher({ id: bgWatcherId });
+          bgWatcherId = null;
+          console.log('GPS segundo plano GusDrive: detenido');
+        } catch (e) {
+          console.error('Error deteniendo BackgroundGeolocation:', e);
+        }
+      }
+    }
 
     async function mantenerPantallaEncendida() {
       if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KeepAwake) {
@@ -132,7 +193,6 @@
         }
       } catch (_) {}
     }
-
     function avisarNuevoViajeSonido() {
       try {
         if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]);
@@ -152,6 +212,7 @@
     function sincronizarSiDisponible() {
       if (disponible && choferActual) {
         mantenerPantallaEncendida();
+        iniciarGpsSegundoPlano();
         socket.emit('chofer_disponible', {
           idChofer: choferActual.idChofer,
           disponible: true,
@@ -215,20 +276,14 @@
       L.tileLayer(urlOsm, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
       marcadorYo = L.marker([miLat, miLng]).addTo(map).bindPopup('Mi Taxi');
 
-      if (navigator.geolocation) {
+      const tieneGpsNativo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation;
+      if (!tieneGpsNativo && navigator.geolocation) {
         navigator.geolocation.watchPosition((pos) => {
-          miLat = pos.coords.latitude;
-          miLng = pos.coords.longitude;
-          marcadorYo.setLatLng([miLat, miLng]);
-          if (!viajeActivo) map.panTo([miLat, miLng]);
-          if (disponible && choferActual) {
-            socket.emit('actualizar_ubicacion_chofer', {
-              idChofer: choferActual.idChofer,
-              lat: miLat,
-              lng: miLng,
-              idViaje: viajeActivo ? viajeActivo.idViaje : null
-            });
-          }
+          actualizarPosicionEnMapaYServidor(pos.coords.latitude, pos.coords.longitude);
+        }, () => {}, { enableHighAccuracy: true });
+      } else if (tieneGpsNativo && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          actualizarPosicionEnMapaYServidor(pos.coords.latitude, pos.coords.longitude);
         }, () => {}, { enableHighAccuracy: true });
       }
     }
@@ -246,17 +301,24 @@
       btn.textContent = disponible ? '🔴 Desconectarme' : '🟢 Conectarme';
       btn.className = disponible ? 'btn-red' : 'btn-green';
       socket.emit('chofer_disponible', { idChofer: choferActual.idChofer, disponible, lat: miLat, lng: miLng });
-      if (disponible) mantenerPantallaEncendida();
-      else permitirBloqueoPantalla();
+      if (disponible) {
+        mantenerPantallaEncendida();
+        iniciarGpsSegundoPlano();
+      } else {
+        permitirBloqueoPantalla();
+        detenerGpsSegundoPlano();
+      }
     }
 
     function abrirModalPlanes() { window.location.href = '/suscripcion-chofer.html'; }
 
     function cerrarSesion() {
       permitirBloqueoPantalla();
+      detenerGpsSegundoPlano();
       localStorage.removeItem('gus_chofer_id');
       window.location.replace('/chofer.html');
     }
+
     socket.on('estado_chofer_actualizado', (data) => {
       if (choferActual && data.idChofer === choferActual.idChofer) {
         if (data.aprobado !== undefined) choferActual.aprobado = data.aprobado;
@@ -300,7 +362,6 @@
       socket.emit('enviar_contraoferta', { idViaje, idChofer: choferActual.idChofer, nuevoMonto: Number(val) });
       alert('Contraoferta enviada al pasajero');
     }
-
     function mostrarTarjetaViajeActivo(v) {
       viajeActivo = v;
       socket.emit('unirse_viaje', viajeActivo.idViaje);
@@ -355,30 +416,29 @@
     }
 
     socket.on('viaje_tomado', (data) => {
-   const el = document.getElementById('sol-' + data.idViaje);
-   if (el) el.remove();
-   if (choferActual && data.idChofer === choferActual.idChofer) {
-     document.getElementById('zonaSolicitudes').innerHTML = '';
-     mostrarTarjetaViajeActivo(data.viaje);
-     avisarNuevoViajeSonido();
-   }
- });
+      const el = document.getElementById('sol-' + data.idViaje);
+      if (el) el.remove();
+      if (choferActual && data.idChofer === choferActual.idChofer) {
+        document.getElementById('zonaSolicitudes').innerHTML = '';
+        mostrarTarjetaViajeActivo(data.viaje);
+        avisarNuevoViajeSonido();
+      }
+    });
 
- 
     setInterval(async () => {
-   if (!choferActual || viajeActivo) return;
-   try {
-     const res = await fetch('/api/choferes/' + choferActual.idChofer + '/viaje-activo');
-     if (res.ok) {
-       const data = await res.json();
-       if (data.viaje) {
-         document.getElementById('zonaSolicitudes').innerHTML = '';
-         mostrarTarjetaViajeActivo(data.viaje);
-         avisarNuevoViajeSonido();
-       }
-     }
-   } catch (_) {}
- }, 3000);
+      if (!choferActual || viajeActivo) return;
+      try {
+        const res = await fetch('/api/choferes/' + choferActual.idChofer + '/viaje-activo');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.viaje) {
+            document.getElementById('zonaSolicitudes').innerHTML = '';
+            mostrarTarjetaViajeActivo(data.viaje);
+            avisarNuevoViajeSonido();
+          }
+        }
+      } catch (_) {}
+    }, 3000);
 
     function enviarChat() {
       const inp = document.getElementById('chatInput');
@@ -468,9 +528,11 @@
           btn.className = 'btn-red';
           socket.emit('chofer_disponible', { idChofer: ch.idChofer, disponible: true, lat: miLat, lng: miLng });
           mantenerPantallaEncendida();
+          iniciarGpsSegundoPlano();
         }
       } catch (_) {}
     });
   </script>
+
 </body>
 </html>
