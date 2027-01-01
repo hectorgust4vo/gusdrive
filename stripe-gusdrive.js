@@ -10,10 +10,10 @@ const PLANES_STRIPE = {
   semanal: { priceId: process.env.STRIPE_PRICE_SEMANAL, dias: 7, nombre: 'Suscripción Semanal ($249 MXN)' },
   quincenal: { priceId: process.env.STRIPE_PRICE_QUINCENAL, dias: 15, nombre: 'Suscripción Quincenal ($449 MXN)' },
   mensual: { priceId: process.env.STRIPE_PRICE_MENSUAL, dias: 30, nombre: 'Suscripción Mensual ($849 MXN)' },
-  bimestral: { priceId: process.env.STRIPE_PRICE_BIMESTRAL, dias: 60, nombre: 'Suscripción Bimestral ($1,449 MXN)' },
-  trimestral: { priceId: process.env.STRIPE_PRICE_TRIMESTRAL, dias: 90, nombre: 'Suscripción 3 Meses ($2,449 MXN)' },
-  semestral: { priceId: process.env.STRIPE_PRICE_SEMESTRAL, dias: 180, nombre: 'Suscripción 6 Meses ($4,449 MXN)' },
-  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, dias: 365, nombre: 'Suscripción Anual ($7,490 MXN)' }
+  bimestral: { priceId: process.env.STRIPE_PRICE_BIMESTRAL, dias: 60, nombre: 'Suscripción Bimestral ($1,649 MXN)' },
+  trimestral: { priceId: process.env.STRIPE_PRICE_TRIMESTRAL, dias: 90, nombre: 'Suscripción 3 Meses ($2,549 MXN)' },
+  semestral: { priceId: process.env.STRIPE_PRICE_SEMESTRAL, dias: 180, nombre: 'Suscripción 6 Meses ($4,849 MXN)' },
+  anual: { priceId: process.env.STRIPE_PRICE_ANUAL, dias: 365, nombre: 'Suscripción Anual ($8,049 MXN)' }
 };
 
 function calcularFechaVencimiento(plan) {
