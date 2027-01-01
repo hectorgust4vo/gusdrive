@@ -45,6 +45,33 @@ app.post('/api/choferes/login', async (req, res) => {
 });
 
 const nipsVerificacionWa = {};
+app.post('/api/choferes/reenviar-nip-wa', async (req, res) => {
+  try {
+    const telLimpio = String(req.body.telefono || '').replace(/\D/g, '');
+    if (telLimpio.length < 10) {
+      return res.status(400).json({ ok: false, error: 'Ingresa tu teléfono registrado a 10 dígitos.' });
+    }
+    const chofer = await Chofer.findOne({ idChofer: 'CH-' + telLimpio });
+    if (!chofer) {
+      return res.status(404).json({ ok: false, error: 'Este teléfono no está registrado.' });
+    }
+    const nipActual = chofer.nip || String(Math.floor(1000 + Math.random() * 9000));
+    if (!chofer.nip) {
+      chofer.nip = nipActual;
+      await chofer.save();
+    }
+
+    const telDestino = telLimpio.length === 10 ? '52' + telLimpio : telLimpio;
+    await enviarMensajeUsuario(
+      'whatsapp',
+      telDestino,
+      `🔑 *Recordatorio de acceso GusDrive 🚕*\n\nHola ${chofer.nombre}, tu NIP de acceso es: *${nipActual}*\n\nÚsalo en la app para entrar a tu panel.`
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: 'No se pudo enviar el NIP por WhatsApp.' });
+  }
+});
 
 app.post('/api/choferes/solicitar-pin-wa', async (req, res) => {
   try {
